@@ -3,16 +3,12 @@
   "services": {
     "app": {
       "root": ".",
-      "framework": "fastapi",
-      "buildCommand": "alembic upgrade head && pip install -r requirements.txt",
-      "port": 8000
+      "framework": "fastapi"
     },
     "api": {
       "root": "api",
       "runtime": "python3.12",
-      "framework": "fastapi",
-      "buildCommand": "pip install -r ../requirements.txt",
-      "port": 8000
+      "framework": "fastapi"
     }
   },
   "rewrites": [
