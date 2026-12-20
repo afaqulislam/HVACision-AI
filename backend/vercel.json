@@ -7,7 +7,6 @@
     },
     "api": {
       "root": "api",
-      "runtime": "python3.12",
       "framework": "fastapi"
     }
   },
