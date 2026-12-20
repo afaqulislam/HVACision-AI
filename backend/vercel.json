@@ -15,20 +15,6 @@
       "port": 8000
     }
   },
-  "bindings": [
-    {
-      "type": "service",
-      "service": "api",
-      "format": "url",
-      "env": "AI_API_URL"
-    },
-    {
-      "type": "service",
-      "service": "app",
-      "format": "url",
-      "env": "WEB_APP_URL"
-    }
-  ],
   "rewrites": [
     {
       "source": "/api/(.*)",
