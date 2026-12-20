@@ -1,0 +1,15 @@
+# Example TLS-terminating reverse proxy (Caddy provisions HTTPS automatically
+# when DNS for the domains points at this host).
+#
+# Copy to /etc/caddy/Caddyfile and replace the domains.
+
+app.example.com {
+    reverse_proxy frontend:3000
+}
+
+api.example.com {
+    reverse_proxy api:8000
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    }
+}

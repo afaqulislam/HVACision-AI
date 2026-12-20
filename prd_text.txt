@@ -1,0 +1,1031 @@
+--- PAGE 1 ---
+HVACision AI: Product Requirements 
+Document
+Intelligent HVAC Load Analysis & Equipment Recommendation System
+HVACision AI is a preliminary decision-support tool. A deterministic engine calculates the 
+cooling load, and AI agents validate inputs and explain the results. It does not replace a 
+qualified mechanical engineer, certified HVAC design, or a complete professional load 
+calculation.
+Document Control
+Field
+Detail
+Product
+HVACision AI
+Version
+1.1 (draft for hackathon). First version 1.0 on 19 
+December 2026
+Last updated
+19 December 2026
+Owner
+Afaq Ul Islam, Team Leader
+Engineering reviewer
+Mechanical engineering contributor (to be 
+confirmed)
+Event
+Pak Angels Generative & Agentic AI Training, 
+Cohort 12 Midterm Hackathon
+Hackathon window
+18 to 20 December 2026
+Industry
+Mechanical Engineering / HVAC
+Product type
+AI-assisted engineering decision-support web 
+application
+Target MVP
+Single-room preliminary cooling-load assessment
+Primary outcome
+Transparent load estimate, AC capacity guidance 
+and engineering report
+1 / 21
+
+
+--- PAGE 2 ---
+1. Executive Summary
+HVACision AI helps mechanical engineering students, HVAC technicians, junior HVAC 
+engineers and building maintenance professionals check a room’s cooling need. It accepts 
+room and building-envelope information, estimates room-level cooling loads using 
+documented calculation methods, recommends a nominal air-conditioning capacity range, 
+identifies the major heat-gain contributors and produces an explainable assessment 
+report.
+The product keeps numerical engineering work separate from language-model reasoning. 
+A Python calculation engine produces the numbers. AI agents validate inputs, interpret 
+verified outputs, explain assumptions and generate recommendations. The language 
+model must never invent or silently change engineering results.
+2. Problem Statement
+HVAC equipment is sometimes selected with rough area-based rules that ignore climate, 
+solar exposure, envelope construction, occupancy, lighting, equipment, ventilation and 
+infiltration. A poorly estimated load can lead to weak cooling, extra energy use, discomfort 
+and avoidable running costs.
+HVACision AI makes preliminary assessment more structured and easier to understand. It 
+combines user-provided building data, transparent engineering calculations and AI-
+assisted explanation.
+3. Goals and Success Metrics
+The MVP has six goals, and each one is tied to at least one measurable target below.
+ID
+Goal
+G1
+Estimate preliminary room-level sensible, latent 
+and total cooling loads from explicit inputs and 
+assumptions.
+G2
+Show a traceable breakdown of the main heat-gain 
+contributors.
+G3
+Turn the calculated load into an explained AC 
+capacity recommendation range.
+2 / 21
+
+
+--- PAGE 3 ---
+ID
+Goal
+G4
+Flag missing, inconsistent or uncertain input data 
+before calculation.
+G5
+Give practical energy-efficiency recommendations 
+tied to the submitted project.
+G6
+Deliver a working, deployed end-to-end 
+demonstration within the hackathon window.
+These targets are proposed for the hackathon. The team confirms them before the build 
+phase starts, and checks them at the final demo on 20 December 2026.
+ID
+Goal
+Metric
+Baseline
+Target
+How it is measured
+M1
+G1
+Valid single-room test 
+cases that return 
+sensible, latent and total 
+load
+New 
+product, no 
+baseline
+100% of the test cases
+Automated test run
+M2
+G1
+Reference check of the 
+calculation engine
+New 
+product, no 
+baseline
+At least 1 representative 
+case matches an 
+independent calculation 
+within the tolerance set 
+in OQ-4
+Written sign-off by 
+the mechanical 
+engineering 
+contributor
+M3
+G2
+Results that show 
+component breakdown, 
+method identifier and 
+assumptions
+New 
+product, no 
+baseline
+Every result, checked on 
+3 test rooms
+Manual review
+M4
+G3
+Recommendations that 
+show capacity range, 
+selected nominal capacity 
+and difference from 
+calculated load
+New 
+product, no 
+baseline
+Every result
+Manual review of 
+test runs
+M5
+G4
+Invalid inputs (missing 
+field, out-of-range value, 
+inconsistent units) 
+flagged before calculation
+New 
+product, no 
+baseline
+100% of the cases in the 
+invalid-input test list
+Automated test run
+M6
+G5
+Energy recommendations 
+tied to a top load 
+contributor, with no exact 
+saving figures
+New 
+product, no 
+baseline
+Every recommendation, 
+checked on 5 generated 
+outputs
+Manual review
+3 / 21
+
+
+--- PAGE 4 ---
+ID
+Goal
+Metric
+Baseline
+Target
+How it is measured
+M7
+G6
+Complete run from 
+project creation to PDF 
+download on the 
+deployed URL
+New 
+product, no 
+baseline
+1 run with no manual fix
+Demo rehearsal
+M8
+G1, 
+G5
+Numbers in AI text that 
+are not in the saved 
+calculation result
+New 
+product, no 
+baseline
+0, across 10 scripted 
+prompts
+Compare numbers in 
+AI answers with the 
+stored result
+M9
+G1
+Time for a normal 
+calculation request
+New 
+product, no 
+baseline
+Under 3 seconds, across 
+10 runs
+Request timing in 
+server logs
+4. Non-Goals
+The MVP does not try to do the following. These items were left out on purpose, so no one 
+should assume they are in scope.
+• Full commercial HVAC system design or certified engineering approval.
+• Detailed duct sizing, pressure-drop analysis, refrigerant piping or chiller and cooling-
+tower design.
+• CFD, full annual building energy simulation or guaranteed utility-bill savings.
+• Automatic purchasing, procurement commitments or equipment control.
+• Automatic code-compliance certification, or any claim of ASHRAE or ACCA 
+compliance, unless the complete applicable method is implemented and validated.
+• Brand, model or price recommendations. The product gives a nominal capacity range 
+only.
+• Multi-room and whole-building assessments. These are P2 and only come in if time 
+remains.
+5. Target Users and User Stories
+User group
+Primary need
+Mechanical engineering students
+Understand cooling-load factors and calculation 
+outputs.
+HVAC technicians / junior engineers
+Prepare a structured preliminary assessment.
+4 / 21
+
+
+--- PAGE 5 ---
+User group
+Primary need
+Building maintenance professionals
+Review likely cooling requirements and efficiency 
+opportunities.
+Small property / facility managers
+Understand project inputs, assumptions and 
+equipment guidance.
+ID
+User story
+US-1
+As a mechanical engineering student, I want to see 
+how each heat source adds to the load, so that I 
+can learn which factors matter most.
+US-2
+As an HVAC technician or junior engineer, I want a 
+structured assessment with its assumptions listed, 
+so that I can review it with a senior engineer.
+US-3
+As a building maintenance professional, I want to 
+see the biggest heat contributors, so that I can 
+choose the fixes with the most effect.
+US-4
+As a small property or facility manager, I want a 
+plain explanation of the suggested AC capacity, so 
+that I understand the guidance before I talk to a 
+contractor.
+6. MVP Scope
+The MVP covers one room, assessed once, from inputs to a downloadable report.
+• Single-room assessment for a residential room or small office.
+• SI units by default, with clearly labeled unit conversions where implemented.
+• Room dimensions, occupancy, envelope, windows, internal loads and outdoor design 
+conditions.
+• Deterministic preliminary cooling-load calculation module.
+• Cooling-load breakdown dashboard and AC capacity guidance.
+• At least two functional AI-assisted workflow roles that use verified calculation 
+outputs.
+• Energy-efficiency recommendations and a downloadable PDF report.
+5 / 21
+
+
+--- PAGE 6 ---
+What is out of scope is listed in section 4.
+7. Core User Workflow
+A user moves through seven steps, and every step has a visible result.
+Step
+User / system action
+Expected result
+1
+User creates a project and room.
+Project record is created.
+2
+User enters dimensions, location, 
+envelope and internal loads.
+Structured input snapshot is saved.
+3
+Validation workflow checks 
+completeness and ranges.
+Missing or inconsistent values are 
+flagged.
+4
+Calculation engine runs approved 
+formulas.
+Reproducible load values and breakdown 
+are returned.
+5
+HVAC recommendation workflow 
+interprets results.
+Capacity range and rationale are 
+displayed.
+6
+Energy workflow reviews major heat 
+gains.
+Prioritized efficiency recommendations 
+appear.
+7
+Report workflow compiles the 
+assessment.
+Downloadable PDF is generated.
+8. Functional Requirements
+Each requirement has a priority and acceptance criteria written as Given, When, Then. A 
+requirement is done only when all its criteria pass.
+FR-01: Project management (P0)
+Users can create and name projects, add a room, view previous assessments and open 
+saved reports.
+• AC-01.1: Given the user enters a project name, when they create the project, then it 
+appears in the project list with its creation date.
+• AC-01.2: Given a project has saved assessments, when the user opens it, then the 
+previous assessments and their reports are listed.
+6 / 21
+
+
+--- PAGE 7 ---
+FR-02: Building and room inputs (P0)
+• General: project name, building type, city/location, room name and floor level.
+• Dimensions: length, width, height, floor area and volume.
+• Envelope: wall and roof construction, window area, orientation, glazing and shading.
+• Internal loads: occupants, lighting load and electrical equipment load.
+• Environment: indoor design temperature, outdoor design dry-bulb temperature, 
+coincident wet-bulb temperature and relative humidity when available.
+The system must label each value as user-provided, measured, selected from a reference 
+dataset or assumed. Missing data must be requested or shown clearly as missing. It must 
+not be silently made up.
+• AC-02.1: Given a required field is empty, when the user submits the form, then the 
+form names the missing field and does not run the calculation.
+• AC-02.2: Given a value is outside its allowed range, when the user submits, then the 
+error message names the field and the allowed range.
+• AC-02.3: Given any saved input value, when it is displayed, then it shows one source 
+label: user-provided, measured, reference dataset or assumed.
+• AC-02.4: Given wet-bulb temperature or relative humidity is not provided, when the 
+assessment runs, then the report shows the value as missing or assumed, and does 
+not fill it in silently.
+FR-03: Engineering calculation engine (P0)
+• Validate units, allowed ranges and required parameters.
+• Calculate room area and volume.
+• Estimate heat transfer through walls, roof and other modeled surfaces.
+• Estimate window-related heat gain using the implemented inputs and method.
+• Estimate internal sensible and latent gains.
+• Include ventilation and infiltration only when adequate inputs and a documented 
+method are available.
+• Return sensible, latent and total estimated cooling load with a component breakdown.
+• Convert output to kW, BTU/h and refrigeration tons where supported.
+Each calculation must keep its input snapshot, equation or method identifier, assumptions 
+and unit conversions. The implemented method and its limits must be documented. The 
+product must not claim ASHRAE or ACCA compliance unless the complete applicable 
+7 / 21
+
+
+--- PAGE 8 ---
+method has been implemented and validated.
+• AC-03.1: Given the same input snapshot, when the calculation runs twice, then both 
+runs return identical values.
+• AC-03.2: Given valid inputs, when the calculation runs, then it returns sensible, latent 
+and total load with a component breakdown, and total load equals sensible load plus 
+latent load.
+• AC-03.3: Given a calculated load, when it is displayed, then it is shown in kW, BTU/h 
+and refrigeration tons, using 1 refrigeration ton = 12,000 BTU/h = 3.517 kW.
+• AC-03.4: Given a completed calculation, when it is saved, then the record holds the 
+input snapshot, method identifier, assumptions and unit conversions.
+• AC-03.5: Given ventilation or infiltration inputs or a documented method are missing, 
+when the calculation runs, then those components are left out and the result says so.
+FR-04: HVAC equipment guidance (P0)
+• Present the calculated load and a justified nominal AC capacity range.
+• Show the selected nominal capacity and its difference from the calculated load.
+• Explain sizing assumptions and flag possible undersizing or oversizing.
+• Do not recommend equipment using room area alone.
+• AC-04.1: Given a calculated load, when guidance is shown, then it includes the 
+capacity range, the selected nominal capacity and the difference from the calculated 
+load in kW and in percent.
+• AC-04.2: Given the selected capacity is below the calculated load, when guidance is 
+shown, then it is flagged as possible undersizing. Given it is above the calculated load 
+by more than the margin set in OQ-5, then it is flagged as possible oversizing.
+• AC-04.3: Given a request that has only room area and no calculated load, when 
+guidance is requested, then no capacity is recommended.
+FR-05: AI engineering assistant (P0)
+Users can ask questions about their assessment, such as why the load is high, how 
+windows affect heat gain, or why a capacity was suggested. Answers must be based on 
+the saved calculation result and its assumptions.
+• AC-05.1: Given a saved calculation, when the user asks why the load is high, then the 
+answer uses only values from the saved result and names the largest contributors.
+8 / 21
+
+
+--- PAGE 9 ---
+• AC-05.2: Given a question needs a value that is not in the saved result, when the 
+assistant answers, then it says the value is not available and does not estimate it.
+FR-06: Energy-efficiency recommendations (P1)
+Identify the major heat-gain contributors and suggest relevant measures such as roof 
+insulation, shading, improved glazing, envelope improvements, efficient equipment or 
+reduced internal heat gains. Do not claim exact energy or cost savings unless a validated 
+energy model and enough data support them.
+• AC-06.1: Given a calculation with a component breakdown, when recommendations 
+are generated, then they are ordered by contribution to the load and each one names 
+the contributor it addresses.
+• AC-06.2: Given any recommendation, when it is displayed, then it contains no exact 
+energy or cost saving figure.
+FR-07: PDF assessment report (P1)
+• Project and room details.
+• Inputs, units, environmental conditions and assumptions.
+• Calculation method and cooling-load breakdown.
+• Sensible, latent and total estimated cooling load.
+• AC capacity guidance and explanation.
+• Energy-efficiency recommendations.
+• Limitations and preliminary-use disclaimer.
+• AC-07.1: Given a saved assessment, when the user downloads the report, then the 
+PDF contains all seven items listed above.
+• AC-07.2: Given a downloaded report, when its numbers are compared with the 
+dashboard, then they are identical.
+9. Agentic AI Design
+Five agent roles are defined, and each one has a guardrail.
+9 / 21
+
+
+--- PAGE 10 ---
+Agent / role
+Responsibilities
+Guardrail
+Input Validation Agent
+Check completeness, ranges 
+and contradictions. Request 
+clarification.
+Cannot invent missing 
+values.
+Thermal Analysis Agent
+Call the calculation service and 
+explain verified heat-gain 
+results.
+Numbers must come from 
+deterministic tools.
+HVAC 
+Recommendation 
+Agent
+Interpret calculated capacity and 
+explain equipment guidance.
+Must disclose assumptions 
+and uncertainty.
+Energy Optimization 
+Agent
+Prioritize practical 
+improvements based on actual 
+load contributors.
+No unsupported savings 
+claims.
+Report Generation 
+Agent
+Compile validated project data 
+and results into a report.
+Must preserve source values 
+and limitations.
+Orchestration sequence: input validation, then the deterministic calculation service, then 
+HVAC recommendation, then energy optimization, then report generation.
+For the hackathon, the architecture may define all five responsibilities. The working MVP 
+should build two or three reliable tool-using agents rather than several shallow ones.
+10. Non-Functional Requirements
+Each requirement below can be checked.
+Area
+Requirement
+How it is checked
+Accuracy
+Deterministic formulas, consistent 
+units, documented assumptions and 
+calculation tests.
+Unit tests and the reference check 
+(M2)
+Explainability
+Show inputs, assumptions, equation 
+or method labels and the load 
+breakdown.
+Manual review (M3)
+10 / 21
+
+
+--- PAGE 11 ---
+Area
+Requirement
+How it is checked
+Performance
+A normal calculation request finishes 
+in under 3 seconds (proposed 
+target).
+Server logs (M9)
+Security
+API keys stay on the server and are 
+never sent to the browser. Uploaded 
+files are validated. Project data is 
+protected.
+Code review and a check of the 
+browser network tab
+Usability
+Responsive interface that works on 
+phone and laptop screens, clear 
+labels, SI units by default and 
+understandable error messages.
+Manual test on both screen sizes
+Reliability
+Calculation errors are visible. A failed 
+AI call does not change or remove 
+numeric results.
+Test with the AI provider switched 
+off
+11. Technical Architecture
+The stack is Next.js on the front, FastAPI on the back, and a separate Python engine for all 
+numbers.
+Layer
+Proposed technology / responsibility
+Frontend
+Next.js, React, TypeScript, Tailwind CSS. Project 
+forms, dashboard and charts.
+Backend API
+Python, FastAPI and Pydantic. Validation and 
+application services.
+Engineering engine
+Modular Python functions for heat-gain and 
+cooling-load calculations.
+AI layer
+OpenAI Agents SDK or compatible tool 
+orchestration. Gemini or Groq model provider.
+Database
+PostgreSQL for users, projects, rooms, input 
+snapshots, results and recommendations.
+11 / 21
+
+
+--- PAGE 12 ---
+Layer
+Proposed technology / responsibility
+Visualization
+Recharts or equivalent for the cooling-load 
+breakdown.
+Reporting
+Python PDF-generation library for downloadable 
+assessment reports.
+Deployment
+Vercel frontend. Suitable Python hosting for 
+FastAPI. Neon PostgreSQL or equivalent.
+12. High-Level Data Model
+Six entities hold everything the workflow needs to save and replay an assessment.
+Entity
+Key fields
+User
+id, name, email
+Project
+id, user_id, project_name, building_type, location, 
+created_at
+Room
+id, project_id, room_name, length, width, height, 
+orientation, occupancy
+BuildingEnvelope
+id, room_id, wall_type, roof_type, window_area, 
+glazing_type, shading_type
+Calculation
+id, room_id, input_snapshot, sensible_load, 
+latent_load, total_load, recommended_capacity, 
+assumptions, created_at
+Recommendation
+id, calculation_id, recommendation_type, 
+description, priority
+13. Validation and Testing Plan
+The calculation engine is tested on its own, with no dependence on an LLM.
+• Unit-test room area, volume and all implemented heat-transfer calculations.
+• Test window, internal sensible, latent, ventilation and infiltration calculations where 
+implemented.
+12 / 21
+
+
+--- PAGE 13 ---
+• Test total-load aggregation, unit conversions and equipment capacity selection.
+• Check at least one representative case against a trusted engineering reference or an 
+independently reviewed calculation.
+• Test missing inputs, invalid ranges, inconsistent units and boundary conditions.
+• Test AI responses for grounding, unsupported claims and consistency with 
+calculation outputs.
+• Keep calculation-engine tests independent of LLM availability.
+Acceptance test AT-1 (reference case). Inputs: the Karachi demonstration room in 
+section 14. Expected output: sensible, latent and total load supplied by the mechanical 
+engineering contributor from an independent calculation. The test passes when the 
+engine output matches the expected values within the tolerance set in OQ-4.
+Invalid-input test list. Missing required field, negative dimension, window area larger 
+than the wall area, and mixed units. Each case must be flagged before any calculation runs 
+(M5).
+14. Demonstration Scenario
+The demo uses one residential room in Karachi.
+Illustrative inputs: Karachi. Residential room. 6 m x 4 m x 3 m. Three occupants. 4 m² 
+window area. Selected wall and roof construction. Declared indoor and outdoor design 
+conditions.
+The demo should validate inputs, calculate area and volume, estimate the supported heat-
+gain components, display the total cooling-load breakdown, recommend a nominal AC 
+capacity range with its reason, show relevant energy-efficiency measures and generate a 
+PDF report.
+All sample climate values, material properties and other defaults must be labeled with 
+their source or clearly marked as demonstration assumptions. The app must not present 
+illustrative results as verified design values.
+15. Definition of Done
+The MVP is done when every item below is true on the deployed app.
+• A user can create a project and enter room specifications.
+• The system validates inputs and exposes missing or assumed values.
+13 / 21
+
+
+--- PAGE 14 ---
+• The calculation engine returns reproducible numerical results.
+• The dashboard displays a traceable cooling-load breakdown.
+• The AC capacity recommendation has an explicit reason.
+• At least two AI workflow roles use verified engineering tools or outputs.
+• The user can download a report with inputs, assumptions, results and limitations.
+• The end-to-end workflow is deployed and demonstrated successfully.
+• Metrics M1 to M9 in section 3 have been checked, and the results are noted.
+16. Assumptions and Dependencies
+The plan depends on the following. If one of them fails, the matching risk in section 20 
+applies.
+Type
+Item
+Assumption
+A mechanical engineering contributor joins the 
+team and reviews the formulas and results.
+Assumption
+The MVP covers one room, SI units, and Karachi as 
+the demonstration location.
+Assumption
+Climate data and material properties come from a 
+named source or are marked as demonstration 
+assumptions.
+Dependency
+An LLM provider (Gemini, Groq or OpenAI) with 
+working API keys.
+Dependency
+Hosting accounts for the frontend (Vercel), the 
+FastAPI backend and the database (Neon or 
+equivalent).
+Dependency
+Access to the technical references in section 23. 
+Editions, access rights and local requirements 
+must be checked before use.
+17. Team Roles
+Four roles cover the work. Names marked to be confirmed are still open.
+14 / 21
+
+
+--- PAGE 15 ---
+Role
+Name
+Ownership
+Team Leader / Full-stack 
+integration
+Afaq Ul Islam
+Product coordination, frontend 
+architecture, API integration, deployment 
+and final demo.
+Mechanical engineering 
+contributor
+To be 
+confirmed
+Calculation methodology, engineering 
+assumptions, formulas and result 
+validation.
+Agentic AI developer
+To be 
+confirmed
+Agent orchestration, tool integration, 
+grounded explanations and 
+recommendation workflow.
+Frontend / Backend / QA 
+contributor
+To be 
+confirmed
+Forms, dashboard, charts, report 
+integration, testing and documentation.
+At least one team member must be able to review the mechanical engineering 
+assumptions and calculations. AI-generated formulas must not be accepted without 
+independent verification.
+18. Timeline
+The build is planned in four phases between 19 and 20 December 2026. The phase times 
+are a proposal and must be adjusted to the official submission time (OQ-7).
+Phase
+When
+Output
+Owner
+1. Foundations
+19 December, 
+first half
+Calculation method and 
+design conditions decided 
+(OQ-1 to OQ-3). Repository, 
+Next.js and FastAPI 
+skeleton, database set up.
+Team Leader, 
+Mechanical 
+engineering 
+contributor
+2. Engine and 
+inputs
+19 December, 
+second half
+Calculation engine with unit 
+tests. Input form with 
+validation. Input Validation 
+Agent working.
+Mechanical 
+engineering 
+contributor, Agentic AI 
+developer, Frontend / 
+Backend / QA 
+contributor
+15 / 21
+
+
+--- PAGE 16 ---
+Phase
+When
+Output
+Owner
+3. Results and 
+guidance
+20 December, 
+first half
+Dashboard with load 
+breakdown. Capacity 
+guidance. Thermal Analysis 
+Agent working. First 
+deployment.
+Team Leader, Agentic 
+AI developer
+4. Report and 
+demo
+20 December, 
+second half
+PDF report. Energy 
+recommendations. Metrics 
+M1 to M9 checked. Demo 
+rehearsal.
+Whole team
+19. Priorities
+Priority
+Deliverables
+P0: Must have
+Input form, validated calculation engine, results 
+dashboard, capacity guidance, functional AI 
+workflow and deployment.
+P1: Important
+PDF report, energy recommendations and 
+calculation history.
+P2: Optional
+Multiple rooms, multilingual explanations, 
+expanded building types and advanced simulation 
+integration.
+20. Risks and Mitigation
+Risk
+Mitigation
+Owner
+Inaccurate calculations
+Documented methods, unit tests 
+and engineering review.
+Mechanical engineering 
+contributor
+Missing climate or material 
+data
+Use sourced reference data or 
+clearly labeled, user-editable 
+assumptions.
+Mechanical engineering 
+contributor
+16 / 21
+
+
+--- PAGE 17 ---
+Risk
+Mitigation
+Owner
+AI hallucination
+Tool-based calculations, 
+grounded context and strict 
+output validation (M8).
+Agentic AI developer
+Scope too broad
+Limit the MVP to a one-room 
+preliminary cooling-load 
+assessment. Drop P1 and P2 items 
+before P0 items.
+Team Leader
+Misleading professional 
+claims
+Label outputs as preliminary and 
+avoid certification or compliance 
+claims.
+Team Leader
+Team is not complete in 
+time
+The Team Leader covers 
+integration and deployment. The 
+mechanical review role is the one 
+that cannot be skipped.
+Team Leader
+LLM provider is slow or 
+down
+Numeric results do not depend 
+on the AI. The app shows results 
+without AI text and shows a clear 
+error.
+Agentic AI developer
+Not enough time in the 48-
+hour window
+Follow the phase plan in section 
+18 and cut by priority in section 
+19.
+Team Leader
+21. Open Questions
+These items are not decided yet. Each one has an owner and a date.
+ID
+Question
+Owner
+Due
+Answer
+OQ-
+1
+Which calculation 
+method will the engine 
+use (for example a 
+simplified steady-state 
+method, CLTD/CLF or 
+RTS), and what are its 
+limits?
+Mechanical engineering 
+contributor
+19 December, 
+before the engine 
+is built
+Open
+17 / 21
+
+
+--- PAGE 18 ---
+ID
+Question
+Owner
+Due
+Answer
+OQ-
+2
+Which indoor and 
+outdoor design 
+conditions are used for 
+Karachi, and from which 
+source?
+Mechanical engineering 
+contributor
+19 December
+Open
+OQ-
+3
+Which source gives the 
+wall, roof and glazing 
+properties?
+Mechanical engineering 
+contributor
+19 December
+Open
+OQ-
+4
+What tolerance counts 
+as a match in the 
+reference check (M2, 
+AT-1)?
+Mechanical engineering 
+contributor
+19 December
+Open
+OQ-
+5
+Which nominal AC 
+capacity steps are 
+used, and what margin 
+counts as oversizing?
+Mechanical engineering 
+contributor
+19 December
+Open
+OQ-
+6
+Are ventilation and 
+infiltration part of the 
+MVP calculation?
+Team Leader with the 
+mechanical engineering 
+contributor
+19 December
+Open
+OQ-
+7
+What is the official 
+submission time and 
+demo format?
+Team Leader
+19 December
+Open
+OQ-
+8
+Which LLM provider 
+and agent framework 
+are final?
+Agentic AI developer
+19 December
+Open
+OQ-
+9
+Where is the FastAPI 
+backend hosted?
+Team Leader
+19 December
+Open
+OQ-
+10
+Do users need 
+accounts, or is a guest 
+session enough for the 
+demo?
+Team Leader
+19 December
+Open
+18 / 21
+
+
+--- PAGE 19 ---
+22. Future Roadmap
+• Multi-room and whole-building assessments.
+• Expanded material, glazing and HVAC equipment reference datasets.
+• Duct sizing, airflow and pressure-drop analysis.
+• Integration with EnergyPlus for advanced simulation.
+• Annual energy consumption and lifecycle cost analysis.
+• HVAC maintenance intelligence and monitoring integrations.
+23. Standards, References and Research Basis
+These sources are technical references for methods and later validation. Mentioning them 
+does not mean the MVP complies with any standard. Check the applicable editions, 
+access rights, local requirements and exact calculation procedures before 
+implementation.
+• ASHRAE Handbook - Fundamentals, cooling and heating load calculation chapters
+• ASHRAE Handbook - Nonresidential cooling and heating load calculations
+• ACCA Manual J - Residential Load Calculation
+• Pakistan NEECA - Energy Conservation Building Code (ECBC) 2023
+• EnergyPlus Engineering Reference
+• ASHRAE Standards 62.1 and 62.2 - Ventilation and acceptable indoor air quality
+24. Glossary
+Term
+Meaning
+Sensible load
+Heat that changes the air temperature of the room.
+Latent load
+Heat tied to moisture in the air, removed by 
+dehumidifying.
+Total cooling load
+Sensible load plus latent load.
+Refrigeration ton (TR)
+A unit of cooling capacity. 1 TR = 12,000 BTU/h = 
+3.517 kW.
+Nominal capacity
+The rated size of an AC unit, as stated by its maker.
+19 / 21
+
+
+--- PAGE 20 ---
+Term
+Meaning
+Design conditions
+The indoor and outdoor temperature and humidity 
+values chosen for sizing.
+Dry-bulb and wet-bulb temperature
+Air temperature measured with a dry sensor and 
+with a wet-covered sensor. The wet-bulb value 
+reflects humidity.
+Deterministic
+The same inputs always give the same outputs.
+Input snapshot
+The saved set of input values used for one 
+calculation.
+25. Final Product Definition
+HVACision AI is an explainable, AI-assisted preliminary HVAC engineering decision-
+support tool. Its value is the workflow: structured building inputs, then deterministic 
+cooling-load calculations, then traceable results, then AI-assisted equipment guidance 
+and energy recommendations, then a downloadable technical report.
+The MVP succeeds by making one room-level assessment reliable, understandable and 
+demonstrable. It must not try to imitate a full professional HVAC design or simulation 
+package within the hackathon timeframe.
+Document status: proposed hackathon PRD. Engineering formulas, design conditions, 
+default datasets and calculation validation must be finalized before implementation (see 
+section 21).
+20 / 21
+
+
+--- PAGE 21 ---
+Changelog
+Version
+Date
+Change
+1.1
+19 December 2026
+Added document control, measurable success 
+metrics, non-goals, user stories, acceptance 
+criteria, measurable non-functional requirements, 
+assumptions and dependencies, named team roles, 
+48-hour timeline, risk owners, open questions and 
+glossary.
+1.0
+19 December 2026
+First version.
+21 / 21

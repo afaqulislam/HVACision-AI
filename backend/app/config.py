@@ -1,0 +1,138 @@
+"""Production-aware application settings.
+
+All secrets come from the environment (or a local .env in development). The
+browser never sees an API key or signing key.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Literal
+
+from pydantic import AliasChoices, Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+DEFAULT_DB = f"sqlite:///{BASE_DIR / 'hvacision.db'}"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=str(BASE_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # Core
+    environment: Literal["development", "staging", "production"] = "development"
+    app_name: str = "HVACision AI"
+    version: str = "1.2.0"
+    database_url: str = Field(default=DEFAULT_DB)
+    secret_key: str | None = None
+
+    # Network / security
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    trusted_hosts: str = "localhost,127.0.0.1,testserver"
+    rate_limit_per_minute: int = 60
+    access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 7
+    password_min_length: int = 10
+    auth_pbkdf2_iterations: int = 200_000
+    allow_guest: bool = False
+    allow_signup: bool = True
+    # None means Strict locally and None (cross-site) in production, so
+    # httpOnly refresh cookies work across Vercel frontend/backend domains.
+    cookie_samesite: Literal["strict", "lax", "none"] | None = None
+    docs_enabled: bool = True
+    https_only: bool = False
+
+    # Background work / observability
+    redis_url: str | None = None
+    ai_job_mode: Literal["redis", "sync"] = "sync"
+    request_log_json: bool = True
+
+    # AI (server-side only)
+    ai_enabled: bool = True
+    google_api_key: str | None = Field(
+        default=None,
+        # Both names are accepted; GOOGLE_API_KEY remains canonical.
+        validation_alias=AliasChoices("GOOGLE_API_KEY", "GEMINI_API_KEY"),
+    )
+    gemini_model: str = "gemini-3.5-flash-lite"
+    ai_timeout_seconds: float = 12.0
+    ai_max_attempts: int = 3
+
+    # Engineering governance
+    require_engineering_approval: bool = False
+    engineering_reviewer: str | None = None
+    engineering_approval_date: str | None = None
+    reference_source_version: str | None = None
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: str | None) -> str:
+        """Accept an empty value (local SQLite) or a raw Neon/Postgres URL.
+
+        Neon's copyable connection string uses ``postgresql://``; SQLAlchemy 2
+        works with it, but we pin the psycopg2 driver explicitly so the app and
+        Alembic always agree. Neon also requires TLS, so add sslmode when a
+        Neon host is pasted without it.
+        """
+        url = str(value or "").strip()
+        if not url:
+            return DEFAULT_DB
+        if url.startswith("postgres://"):
+            url = "postgresql+psycopg2://" + url[len("postgres://") :]
+        elif url.startswith("postgresql://"):
+            url = "postgresql+psycopg2://" + url[len("postgresql://") :]
+        if "neon.tech" in url and "sslmode=" not in url:
+            url = f"{url}{'&' if '?' in url else '?'}sslmode=require"
+        return url
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
+
+    @property
+    def trusted_host_list(self) -> list[str]:
+        return [item.strip() for item in self.trusted_hosts.split(",") if item.strip()]
+
+    @property
+    def cookie_samesite_value(self) -> Literal["strict", "lax", "none"]:
+        if self.cookie_samesite:
+            return self.cookie_samesite
+        return "none" if self.is_production else "strict"
+
+    @property
+    def ai_available(self) -> bool:
+        return self.ai_enabled and bool(self.google_api_key)
+
+    @property
+    def engineering_approved(self) -> bool:
+        return bool(
+            self.engineering_reviewer
+            and self.engineering_approval_date
+            and self.reference_source_version
+        )
+
+    @model_validator(mode="after")
+    def production_requirements(self) -> "Settings":
+        if self.is_production:
+            if not self.secret_key or len(self.secret_key) < 32:
+                raise ValueError("SECRET_KEY of at least 32 characters is required in production")
+            if not all(origin.startswith("https://") for origin in self.cors_origin_list):
+                raise ValueError("All CORS_ORIGINS must use https in production")
+            self.docs_enabled = False
+            self.https_only = True
+            self.ai_job_mode = "redis" if self.redis_url else "sync"
+        if self.ai_job_mode == "redis" and not self.redis_url:
+            raise ValueError("REDIS_URL is required when AI_JOB_MODE=redis")
+        return self
+
+
+settings = Settings()

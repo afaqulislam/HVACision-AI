@@ -1,0 +1,88 @@
+# Production-like stack. Copy deploy/.env.prod.example to deploy/.env.prod and
+# set real secrets before use. For a real deployment, terminate TLS at a reverse
+# proxy (Caddy/Nginx/Traefik) in front of the frontend and backend.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hvacision}
+      POSTGRES_USER: ${POSTGRES_USER:-hvacision}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hvacision} -d ${POSTGRES_DB:-hvacision}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ../backend
+    env_file:
+      - .env.prod
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-hvacision}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-hvacision}
+      REDIS_URL: redis://redis:6379/0
+      AI_JOB_MODE: redis
+      ENVIRONMENT: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2"]
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ../backend
+    env_file:
+      - .env.prod
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-hvacision}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-hvacision}
+      REDIS_URL: redis://redis:6379/0
+      AI_JOB_MODE: redis
+      ENVIRONMENT: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+    command: ["python", "-m", "app.worker"]
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
+    environment:
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
