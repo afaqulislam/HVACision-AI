@@ -32,9 +32,15 @@ class Settings(BaseSettings):
     secret_key: str | None = None
 
     # Network / security
+    # These are overridden by Vercel bindings in production; locals use defaults.
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     trusted_hosts: str = "localhost,127.0.0.1,testserver"
     rate_limit_per_minute: int = 60
+    # Vercel will inject service URLs via bindings; read them here for convenience.
+    # These are set per-service: WEB_APP_URL for the app service, AI_API_URL for the api service.
+    service_url: str | None = None  # e.g. base URL of the calling service
+    app_base_url: str | None = None  # base URL of the web app service
+    api_base_url: str | None = None  # base URL of the ai/api service
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
     password_min_length: int = 10
@@ -111,6 +117,21 @@ class Settings(BaseSettings):
     @property
     def ai_available(self) -> bool:
         return self.ai_enabled and bool(self.google_api_key)
+
+    @property
+    def effective_cors_origins(self) -> list[str]:
+        """Base origins plus any Vercel-injected service URLs."""
+        base = self.cors_origin_list
+        if self.service_url and self.service_url not in base:
+            base.append(self.service_url)
+        return base
+
+    @property
+    def effective_trusted_hosts(self) -> list[str]:
+        base = self.trusted_host_list
+        if self.service_url and self.service_url not in base:
+            base.append(self.service_url)
+        return base
 
     @property
     def engineering_approved(self) -> bool:

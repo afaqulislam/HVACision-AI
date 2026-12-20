@@ -1,15 +1,46 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "alembic upgrade head",
-  "builds": [
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "fastapi",
+      "buildCommand": "alembic upgrade head && pip install -r requirements.txt",
+      "port": 8000
+    },
+    "api": {
+      "root": "api",
+      "runtime": "python3.12",
+      "framework": "fastapi",
+      "buildCommand": "pip install -r ../requirements.txt",
+      "port": 8000
+    }
+  },
+  "bindings": [
     {
-      "src": "api/index.py",
-      "use": "@vercel/python",
-      "config": { "maxDuration": 60 }
+      "type": "service",
+      "service": "api",
+      "format": "url",
+      "env": "AI_API_URL"
+    },
+    {
+      "type": "service",
+      "service": "app",
+      "format": "url",
+      "env": "WEB_APP_URL"
     }
   ],
-  "routes": [
-    { "src": "/api/(.*)", "dest": "api/index.py" },
-    { "src": "/(.*)", "dest": "api/index.py" }
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "app"
+      }
+    }
   ]
 }
