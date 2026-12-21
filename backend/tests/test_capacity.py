@@ -26,6 +26,8 @@ def test_area_only_request_has_no_capacity():
 def test_undersizing_and_oversizing_flags():
     huge = build_capacity_guidance(30000.0, 30.0)
     assert "possible undersizing" in huge["flags"]
+    assert "exceeds supported nominal range" in huge["flags"]
+    assert "largest supported nominal catalog step" in huge["explanation"]
     tiny = build_capacity_guidance(200.0, 0.2)
     assert "possible oversizing" in tiny["flags"]
 

@@ -44,7 +44,8 @@ def list_projects(
     db: Session = Depends(get_db),
 ) -> dict:
     projects = service.list_projects(db, user.id)
-    return {"total": len(projects), "items": projects[offset : offset + limit]}
+    total = len(projects)
+    return {"total": total, "items": projects[offset : offset + limit]}
 
 
 @router.get("/{project_id}")

@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     version: str = "1.2.0"
     database_url: str = Field(default=DEFAULT_DB)
     secret_key: str | None = None
+    # Internal runtime flag: False when production is missing a fixed SECRET_KEY.
+    auth_secret_configured: bool = True
 
     # Network / security
     # These are overridden by Vercel bindings in production; locals use defaults.
@@ -151,7 +153,9 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
+        origins = [item.strip() for item in self.cors_origins.split(",") if item.strip()]
+        # Keep a harmless local default in non-production only.
+        return origins
 
     @property
     def trusted_host_list(self) -> list[str]:
@@ -205,6 +209,7 @@ class Settings(BaseSettings):
             # until SECRET_KEY is configured in the deployment environment.
             if not self.secret_key or len(self.secret_key) < 32:
                 self.secret_key = secrets.token_urlsafe(48)
+                self.auth_secret_configured = False
                 logger.error(
                     "SECRET_KEY is missing or too short in production; "
                     "using an ephemeral key. Set SECRET_KEY (32+ chars) in the "
@@ -220,10 +225,23 @@ class Settings(BaseSettings):
             self.docs_enabled = False
             self.https_only = True
             self.ai_job_mode = "redis" if self.redis_url else "sync"
+        # Serverless/Vercel cannot run a durable Redis worker. Force sync unless
+        # explicitly running in a non-Vercel environment with Redis.
+        import os
+
+        if os.getenv("VERCEL") and self.ai_job_mode == "redis":
+            logger.error("AI_JOB_MODE=redis is not supported on Vercel; using sync jobs")
+            self.ai_job_mode = "sync"
         if self.ai_job_mode == "redis" and not self.redis_url:
             # Same reasoning: never crash on import because of configuration.
             logger.error("REDIS_URL is missing while AI_JOB_MODE=redis; using sync jobs")
             self.ai_job_mode = "sync"
+        # A public Vercel deployment running in development mode with the known
+        # fallback secret is unsafe; warn loudly.
+        if os.getenv("VERCEL") and not self.is_production:
+            logger.error(
+                "VERCEL deployment is not running in production mode; set ENVIRONMENT=production."
+            )
         return self
 
 

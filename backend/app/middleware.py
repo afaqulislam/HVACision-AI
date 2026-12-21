@@ -176,18 +176,36 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 class CSRFMiddleware(BaseHTTPMiddleware):
     """Require a custom header on cookie-authenticated state-changing requests.
 
-    SameSite=Strict cookies already block cross-site requests in modern
-    browsers. This header requirement adds protection for older clients and
-    for Bearer-free API clients. Bearer-authenticated requests are exempt.
+    SameSite cookies reduce risk, but production uses SameSite=None for
+    cross-domain deployments. This header requirement plus Origin allowlisting
+    protects cookie-authenticated browser requests.
     """
 
     async def dispatch(self, request: Request, call_next: Any) -> Response:
         if request.method not in SAFE_METHODS and request.cookies.get("hv_access"):
-            if not request.headers.get("authorization") and not request.headers.get(
-                "x-requested-with"
-            ):
+            has_bearer = bool(request.headers.get("authorization"))
+            has_xrw = bool(request.headers.get("x-requested-with"))
+            if not has_bearer and not has_xrw:
                 return JSONResponse(
                     status_code=403,
                     content={"detail": "Missing CSRF header (X-Requested-With)."},
                 )
+
+            # For cookie-authenticated browser writes, enforce Origin/Referer when present.
+            if not has_bearer:
+                origin = request.headers.get("origin")
+                referer = request.headers.get("referer")
+                source = origin or referer
+                if source:
+                    from urllib.parse import urlparse
+
+                    parsed = urlparse(source)
+                    source_origin = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+                    allowed = {o.rstrip("/") for o in settings.cors_origin_list}
+                    host_origin = f"{request.url.scheme}://{request.url.netloc}".rstrip("/")
+                    if source_origin not in allowed and source_origin != host_origin:
+                        return JSONResponse(
+                            status_code=403,
+                            content={"detail": "Origin not allowed."},
+                        )
         return await call_next(request)

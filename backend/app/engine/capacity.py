@@ -35,6 +35,7 @@ def build_capacity_guidance(total_load_w: float | None, total_load_kw: float | N
         if step_kw >= target_kw:
             selected_tr = step
             break
+    exceeds_catalog = selected_tr is None
     if selected_tr is None:
         selected_tr = C.NOMINAL_CAPACITY_TR_STEPS[-1]
 
@@ -47,13 +48,23 @@ def build_capacity_guidance(total_load_w: float | None, total_load_kw: float | N
         flags.append("possible undersizing")
     if difference_pct > C.OVERSIZING_MARGIN * 100.0:
         flags.append("possible oversizing")
+    if exceeds_catalog:
+        flags.append("exceeds supported nominal range")
 
-    explanation = (
-        f"The calculated total load is {load_kw:.2f} kW. A {selected_tr:g} TR "
-        f"({selected_kw:.2f} kW) nominal unit is the smallest standard step at or above the "
-        f"load plus a {C.SIZING_SAFETY_MARGIN * 100:.0f}% sizing margin. That is "
-        f"{difference_kw:.2f} kW ({difference_pct:.1f}%) different from the calculated load."
-    )
+    if exceeds_catalog:
+        explanation = (
+            f"The calculated total load is {load_kw:.2f} kW. The largest supported nominal "
+            f"catalog step is {selected_tr:g} TR ({selected_kw:.2f} kW), which is below the "
+            f"load plus a {C.SIZING_SAFETY_MARGIN * 100:.0f}% sizing margin. Use a detailed "
+            f"professional sizing for this range."
+        )
+    else:
+        explanation = (
+            f"The calculated total load is {load_kw:.2f} kW. A {selected_tr:g} TR "
+            f"({selected_kw:.2f} kW) nominal unit is the smallest standard step at or above the "
+            f"load plus a {C.SIZING_SAFETY_MARGIN * 100:.0f}% sizing margin. That is "
+            f"{difference_kw:.2f} kW ({difference_pct:.1f}%) different from the calculated load."
+        )
 
     return {
         "recommended": True,

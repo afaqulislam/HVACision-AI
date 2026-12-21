@@ -32,6 +32,7 @@ def test_production_configuration_degrades_without_crashing():
         cors_origins="https://app.example.com",
     )
     assert no_secret.secret_key and len(no_secret.secret_key) >= 32
+    assert no_secret.auth_secret_configured is False
 
     valid = Settings(
         _env_file=None,
@@ -42,6 +43,7 @@ def test_production_configuration_degrades_without_crashing():
     assert valid.docs_enabled is False
     assert valid.https_only is True
     assert valid.cors_origin_list == ["https://app.example.com"]
+    assert valid.auth_secret_configured is True
 
 
 def test_placeholder_boolean_env_values_do_not_break_startup():
@@ -77,10 +79,12 @@ def test_readiness_and_public_config(client):
     ready = client.get("/api/readyz").json()
     assert ready["ready"] is True
     assert ready["database"] == "ok"
+    assert ready["auth"] == "ok"
     assert ready["engineering_governance"] == "pending sign-off"
     config = client.get("/api/system/config").json()
     assert config["environment"] == "development"
     assert config["allow_signup"] is True
+    assert config["auth_configured"] is True
     assert config["engineering_approval"]["approved"] is False
 
 

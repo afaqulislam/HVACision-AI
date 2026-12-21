@@ -34,11 +34,13 @@ def readiness(db: Session = Depends(get_db)) -> dict[str, object]:
     except Exception as exc:
         database = f"unavailable: {type(exc).__name__}"
     ai = "ok" if settings.ai_available else "degraded (deterministic fallback active)"
-    ready = database == "ok"
+    auth = "ok" if settings.auth_secret_configured else "misconfigured (SECRET_KEY missing/too short)"
+    ready = database == "ok" and settings.auth_secret_configured
     return {
         "ready": ready,
         "database": database,
         "ai": ai,
+        "auth": auth,
         "engineering_governance": "approved" if settings.engineering_approved else "pending sign-off",
     }
 
@@ -64,6 +66,7 @@ def public_config() -> dict[str, object]:
         "units": "SI",
         "allow_signup": settings.allow_signup,
         "guest_access": settings.allow_guest,
+        "auth_configured": settings.auth_secret_configured,
         "engineering_approval": {
             "approved": settings.engineering_approved,
             "reviewer": settings.engineering_reviewer,

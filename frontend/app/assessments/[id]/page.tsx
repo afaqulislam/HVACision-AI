@@ -25,7 +25,7 @@ export default function AssessmentPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [downloading, setDownloading] = useState(false);
+  const [downloading, setDownloading] = useState<"pdf" | "json" | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -47,8 +47,19 @@ export default function AssessmentPage() {
     setRefreshing(true);
     setError("");
     try {
-      const explanations = await api.refreshExplanations(assessmentId);
-      setRecord((current) => (current ? { ...current, explanations } : current));
+      const response = await api.refreshExplanations(assessmentId);
+      const asAny = response as any;
+      const pending = asAny?.status === "pending";
+      const explanations =
+        asAny?.explanations && typeof asAny.explanations === "object"
+          ? (asAny.explanations as AssessmentRecord["explanations"])
+          : (response as AssessmentRecord["explanations"]);
+      setRecord((current) =>
+        current ? { ...current, explanations: pending ? current.explanations : explanations } : current,
+      );
+      if (pending) {
+        setError("AI explanations are being generated. Refresh this page in a moment.");
+      }
     } catch (reason) {
       setError(errorMessages(reason)[0]);
     } finally {
@@ -56,15 +67,16 @@ export default function AssessmentPage() {
     }
   };
 
-  const downloadReport = async () => {
-    setDownloading(true);
+  const downloadReport = async (format: "pdf" | "json") => {
+    setDownloading(format);
     setError("");
     try {
-      await api.downloadReport(assessmentId);
+      if (format === "pdf") await api.downloadReport(assessmentId);
+      else await api.downloadJson(assessmentId);
     } catch (reason) {
       setError(errorMessages(reason)[0]);
     } finally {
-      setDownloading(false);
+      setDownloading(null);
     }
   };
 
@@ -122,10 +134,19 @@ export default function AssessmentPage() {
                 variant="secondary"
                 size="sm"
                 icon="download"
-                onClick={() => void downloadReport()}
-                disabled={downloading}
+                onClick={() => void downloadReport("pdf")}
+                disabled={downloading !== null}
               >
-                {downloading ? "Preparing PDF…" : "PDF report"}
+                {downloading === "pdf" ? "Preparing PDF…" : "PDF report"}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon="download"
+                onClick={() => void downloadReport("json")}
+                disabled={downloading !== null}
+              >
+                {downloading === "json" ? "Preparing JSON…" : "JSON export"}
               </Button>
               <Button variant="ghost" size="sm" icon="refresh" onClick={() => void refreshExplanations()} disabled={refreshing}>
                 {refreshing ? "Refreshing…" : "Refresh AI notes"}

@@ -69,9 +69,9 @@ const REFRESH_EXEMPT = [
 // Binary responses (PDF/JSON exports) cannot go through a plain <a href>:
 // that navigation sends cookies only, so a cross-domain backend rejects it.
 // Fetch them with the same Bearer token as every other API call.
-async function requestBlob(path: string, retry = true): Promise<Blob> {
+async function requestBlob(path: string, retry = true, accept = "application/pdf,application/json"): Promise<Blob> {
   const headers = new Headers();
-  headers.set("Accept", "application/pdf");
+  headers.set("Accept", accept);
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
 
   const response = await fetch(`${API_BASE}${path}`, {
@@ -251,12 +251,13 @@ export const api = {
       body: JSON.stringify({ question }),
     }),
   refreshExplanations: (id: string) =>
-    request<Record<string, Explanation>>(`/api/assessments/${id}/explanations/refresh`, {
-      method: "POST",
-    }),
+    request<{ status?: string; explanations?: Record<string, Explanation>; job_ids?: string[] } | Record<string, Explanation>>(
+      `/api/assessments/${id}/explanations/refresh`,
+      { method: "POST" },
+    ),
   reportUrl: (id: string) => `${API_BASE}/api/assessments/${id}/report`,
   downloadReport: async (id: string) => {
-    const blob = await requestBlob(`/api/assessments/${id}/report`);
+    const blob = await requestBlob(`/api/assessments/${id}/report`, true, "application/pdf");
     const url = URL.createObjectURL(blob);
     try {
       const anchor = document.createElement("a");
@@ -267,6 +268,20 @@ export const api = {
       anchor.remove();
     } finally {
       // Give the browser time to start the download before releasing the URL.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  },
+  downloadJson: async (id: string) => {
+    const blob = await requestBlob(`/api/assessments/${id}/export`, true, "application/json");
+    const url = URL.createObjectURL(blob);
+    try {
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `hvacision-assessment-${id.slice(0, 8)}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    } finally {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   },

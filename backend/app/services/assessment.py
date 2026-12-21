@@ -186,7 +186,7 @@ def offline_client() -> LLMClient:
 
 
 def _create_jobs(db: Session, calculation: Calculation, user_id: str | None) -> list[str]:
-    """Queue durable AI explanation jobs after the numbers are committed."""
+    """Create durable AI explanation jobs; caller enqueues after commit."""
     job_ids: list[str] = []
     for role in EXPLANATION_ROLES:
         job = AIJob(
@@ -197,7 +197,6 @@ def _create_jobs(db: Session, calculation: Calculation, user_id: str | None) -> 
         )
         db.add(job)
         db.flush()
-        enqueue(job.id)
         job_ids.append(job.id)
     return job_ids
 
@@ -396,6 +395,12 @@ def create_assessment(
     if use_ai and settings.ai_job_mode == "redis" and settings.ai_available:
         job_ids = _create_jobs(db, calculation, user_id)
         db.commit()
+        # Enqueue only after the job rows are committed to avoid a worker race.
+        for job_id in job_ids:
+            try:
+                enqueue(job_id)
+            except Exception:
+                logger.exception("Failed to enqueue AI job %s", job_id)
         record["explanations_status"] = "pending"
         record["ai_job_ids"] = job_ids
         return {"valid": True, "record": record}

@@ -50,6 +50,8 @@ Do **not** upload real secrets in `backend/.env`, `backend/.env.example` or `fro
    https://hvacision-ai-aui-backend.vercel.app/api/system/config
    ```
 
+   `readyz` should report `auth: ok`. If it reports `misconfigured (SECRET_KEY missing/too short)`, sessions will break across cold starts.
+
 > **Serverless limits:** rate-limit counters, auth lockout and `/api/metrics` are per function instance. For production-grade shared limits, use Vercel WAF plus an externally hosted worker if durable async AI jobs are required. Cold starts never write a local SQLite file, so a missing `DATABASE_URL` makes `/api/readyz` report the database as unavailable instead of crashing the function.
 
 ## 2. Deploy the frontend project

@@ -67,9 +67,12 @@ app = FastAPI(
 if settings.https_only and not os.getenv("VERCEL"):
     app.add_middleware(HTTPSRedirectMiddleware)
 app.add_middleware(RequestContextMiddleware)
+cors_origins = settings.effective_cors_origins
+if not cors_origins and settings.is_production:
+    logger.error("No CORS_ORIGINS configured; browser clients will be blocked")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-Requested-With", "X-Request-ID"],

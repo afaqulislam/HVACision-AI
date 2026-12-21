@@ -110,3 +110,18 @@ def test_same_inputs_give_same_saved_numbers(client, auth_headers, sample_payloa
     second = client.post("/api/assessments", headers=auth_headers, json=sample_payload).json()
     assert first["calculation"] == second["calculation"]
     assert first["capacity"] == second["capacity"]
+
+
+def test_refresh_explanations_returns_consistent_shape(client, auth_headers, sample_payload):
+    created = client.post("/api/assessments", headers=auth_headers, json=sample_payload).json()
+    refreshed = client.post(f"/api/assessments/{created['id']}/explanations/refresh", headers=auth_headers)
+    assert refreshed.status_code == 200
+    body = refreshed.json()
+    assert body["status"] in {"completed", "pending"}
+    assert "explanations" in body
+
+
+def test_oversized_text_field_is_rejected(client, auth_headers, sample_payload):
+    payload = dict(sample_payload, room_name="R" * 500)
+    response = client.post("/api/assessments", headers=auth_headers, json=payload)
+    assert response.status_code == 422

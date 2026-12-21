@@ -22,23 +22,33 @@ class ProjectCreate(BaseModel):
     def stripped(cls, value: str) -> str:
         return value.strip()
 
+    @field_validator("building_type")
+    @classmethod
+    def validate_building_type(cls, value: str) -> str:
+        from .engine.constants import BUILDING_TYPES
+
+        cleaned = value.strip()
+        if cleaned not in BUILDING_TYPES:
+            raise ValueError(f"building_type must be one of: {', '.join(BUILDING_TYPES)}")
+        return cleaned
+
 
 class AssessmentInput(BaseModel):
-    project_id: str | None = None
-    project_name: str | None = None
-    building_type: str | None = None
-    location: str | None = None
-    room_name: str | None = None
-    floor_level: str | None = None
+    project_id: str | None = Field(default=None, max_length=36)
+    project_name: str | None = Field(default=None, max_length=200)
+    building_type: str | None = Field(default=None, max_length=80)
+    location: str | None = Field(default=None, max_length=120)
+    room_name: str | None = Field(default=None, max_length=200)
+    floor_level: str | None = Field(default=None, max_length=60)
     length_m: Any = None
     width_m: Any = None
     height_m: Any = None
-    wall_type: Any = None
-    roof_type: Any = None
+    wall_type: Any = Field(default=None, max_length=80)
+    roof_type: Any = Field(default=None, max_length=80)
     window_area_m2: Any = None
-    orientation: Any = None
-    glazing_type: Any = None
-    shading_type: Any = None
+    orientation: Any = Field(default=None, max_length=10)
+    glazing_type: Any = Field(default=None, max_length=80)
+    shading_type: Any = Field(default=None, max_length=80)
     occupants: Any = None
     lighting_w: Any = None
     equipment_w: Any = None

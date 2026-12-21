@@ -72,12 +72,15 @@ def history(
     """A flat, reverse-chronological list of the user's assessments."""
     from ..models import Calculation, Project, Room
 
-    rows = (
+    base = (
         db.query(Calculation)
         .join(Room, Calculation.room_id == Room.id)
         .join(Project, Room.project_id == Project.id)
         .filter(Project.user_id == user.id)
-        .order_by(Calculation.created_at.desc())
+    )
+    total = base.count()
+    rows = (
+        base.order_by(Calculation.created_at.desc())
         .offset(offset)
         .limit(limit)
         .all()
@@ -95,7 +98,7 @@ def history(
                 "selected_tr": item["capacity"].get("selected_capacity_tr"),
             }
         )
-    return {"total": len(rows), "items": items}
+    return {"total": total, "items": items}
 
 
 @router.get("/{calculation_id}")
@@ -199,10 +202,14 @@ def refresh_explanations(
             )
             db.add(job)
             db.flush()
-            enqueue(job.id)
             job_ids.append(job.id)
         db.commit()
-        return {"status": "pending", "job_ids": job_ids}
+        for job_id in job_ids:
+            try:
+                enqueue(job_id)
+            except Exception:
+                pass
+        return {"status": "pending", "job_ids": job_ids, "explanations": {}}
 
     record = service.get_assessment(db, calculation_id, user.id)
     client = LLMClient()
@@ -214,4 +221,4 @@ def refresh_explanations(
             explanations[role] = explain_role(role, record, service.offline_client())
     calculation.explanations = explanations
     db.commit()
-    return explanations
+    return {"status": "completed", "explanations": explanations}
