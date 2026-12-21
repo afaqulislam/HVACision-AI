@@ -133,7 +133,7 @@ export function Shell({
         </div>
       </header>
 
-      <main id="main" className="mx-auto max-w-7xl px-4 pb-16 pt-28 sm:px-6 sm:pt-32">
+      <main id="main" className="mx-auto max-w-7xl overflow-x-hidden px-4 pb-16 pt-28 sm:px-6 sm:pt-32">
         {children}
       </main>
 

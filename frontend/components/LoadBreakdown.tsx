@@ -75,7 +75,7 @@ export function LoadBreakdown({ items, totalW }: { items: BreakdownItem[]; total
                 <YAxis
                   type="category"
                   dataKey="name"
-                  width={112}
+                  width={96}
                   tick={{ fontSize: 10, fill: "#3F474A" }}
                   axisLine={false}
                   tickLine={false}

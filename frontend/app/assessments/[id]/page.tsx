@@ -84,7 +84,7 @@ export default function AssessmentPage() {
     return (
       <Shell>
         <Skeleton className="h-56 rounded-5xl" />
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-24 rounded-4xl" />)}
         </div>
         <div className="mt-6 grid gap-5 lg:grid-cols-2">
@@ -189,12 +189,12 @@ export default function AssessmentPage() {
         ))}
       </section>
 
-      <section className="mt-6 grid items-stretch gap-5 lg:grid-cols-2">
+      <section className="mt-5 grid min-w-0 items-stretch gap-4 lg:grid-cols-2">
         <LoadBreakdown items={breakdown} totalW={record.calculation.total_load_w} />
         <CapacityCard capacity={capacity} />
       </section>
 
-      <section className="mt-12">
+      <section className="mt-10 sm:mt-12">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="section-title">Agent explanations</p>
@@ -204,19 +204,19 @@ export default function AssessmentPage() {
           </div>
           <Badge tone="neutral" icon="shield">No invented numbers</Badge>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           {ROLE_ORDER.map((role) => (
             <ExplanationCard key={role} explanation={record.explanations?.[role]} />
           ))}
         </div>
       </section>
 
-      <section className="mt-12 grid items-stretch gap-5 lg:grid-cols-2">
+      <section className="mt-10 grid min-w-0 items-stretch gap-4 sm:mt-12 lg:grid-cols-2">
         <EnergyRecommendations items={record.recommendations ?? []} />
         <AssistantChat assessmentId={record.id} />
       </section>
 
-      <section className="mt-12 grid items-start gap-5 lg:grid-cols-2">
+      <section className="mt-10 grid min-w-0 items-start gap-4 sm:mt-12 lg:grid-cols-2">
         <InputsTable snapshot={record.input_snapshot ?? {}} />
 
         <Card className="p-6">
@@ -263,7 +263,7 @@ export default function AssessmentPage() {
         </Card>
       </section>
 
-      <div className="mt-10">
+      <div className="mt-8 sm:mt-10">
         <Alert tone="warning" title="Preliminary decision support only">
           This report uses documented simplified calculations and demonstration assumptions. It does not
           replace a qualified mechanical engineer, certified HVAC design or a complete professional load

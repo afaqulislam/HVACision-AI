@@ -30,7 +30,7 @@ export function EnergyRecommendations({ items }: { items: Recommendation[] }) {
           {items.map((item) => (
             <li
               key={item.id}
-              className="flex gap-3 rounded-2xl bg-canvas/70 p-4 ring-1 ring-inset ring-ink/[0.045]"
+              className="flex gap-3 rounded-2xl bg-canvas/70 p-3 sm:p-4 ring-1 ring-inset ring-ink/[0.045]"
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ink text-xs font-extrabold text-white">
                 {item.priority}
