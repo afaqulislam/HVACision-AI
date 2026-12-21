@@ -13,7 +13,7 @@ Do **not** upload real secrets in `backend/.env`, `backend/.env.example` or `fro
 
 1. Import the repository into Vercel.
 2. Set **Root Directory** to `backend`.
-3. Framework preset: **FastAPI** (or **Other** — Vercel detects `fastapi` in `backend/requirements.txt`). Vercel reads `backend/vercel.json`, which defines a single `app` service and routes **all** paths to it. There is no separate `api` service: the FastAPI application already owns `/api/*`, and a second function rooted at `backend/api/` cannot see the `app` package and fails with `FUNCTION_INVOCATION_FAILED`.
+3. Framework preset: **FastAPI** (or **Other** — Vercel detects `fastapi` in `backend/requirements.txt`). Vercel reads `backend/vercel.json`, which defines a single `app` service and routes **all** paths to it. The entry point is `backend/index.py`. Do not recreate a `backend/api/` directory: Vercel's file-based Python convention would pick `api/index.py` as the function, bundle only that folder, and fail with `FUNCTION_INVOCATION_FAILED` because the `app` package is outside it.
 4. Add these environment variables (Production and Preview as appropriate):
 
 | Variable | Example value | Notes |
