@@ -1,7 +1,9 @@
 """PDF assessment report generation.
 
-Builds a clean, professional report from the saved assessment record.
-All numbers come from the stored calculation so the PDF and dashboard agree.
+Design system (applied to PDF):
+- Light palette: bg #F7F8FA, surface #FFFFFF, text #17202E, muted #5B6575, border #DDE1E8, accent #2451D6
+- Typography: Helvetica-Bold for headings, Helvetica for body (PDF-safe sans), Courier for IDs/code
+- Spacing/rules: clear hierarchy, left aligned, one accent color, no decorative gradients, no fake data
 """
 
 from __future__ import annotations
@@ -12,22 +14,18 @@ from io import BytesIO
 from typing import Any
 
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-INK = colors.HexColor("#181A1B")
-INK_SOFT = colors.HexColor("#3F474A")
-ACCENT = colors.HexColor("#1F5C4E")
-ACCENT_SOFT = colors.HexColor("#E7F1EE")
-COPPER = colors.HexColor("#C47A2C")
-COPPER_SOFT = colors.HexColor("#FBF4EC")
-PAPER = colors.HexColor("#F7F6F2")
-LINE = colors.HexColor("#E6E4DE")
-MUTED = colors.HexColor("#6F7876")
-WHITE = colors.white
+BG = colors.HexColor("#F7F8FA")
+SURFACE = colors.white
+TEXT = colors.HexColor("#17202E")
+MUTED = colors.HexColor("#5B6575")
+BORDER = colors.HexColor("#DDE1E8")
+ACCENT = colors.HexColor("#2451D6")
 
 SOURCE_LABELS = {
     "user-provided": "User provided",
@@ -49,10 +47,7 @@ def _fmt(value: Any, digits: int = 2) -> str:
         return "Yes" if value else "No"
     if isinstance(value, (int, float)):
         n = float(value)
-        if digits == 0:
-            return f"{n:,.0f}"
-        s = f"{n:,.{digits}f}"
-        # trim trailing zeros for cleaner look
+        s = f"{n:,.{digits}f}" if digits > 0 else f"{n:,.0f}"
         if "." in s:
             s = s.rstrip("0").rstrip(".")
         return s
@@ -63,21 +58,15 @@ def _fmt_date(value: Any) -> str:
     if not value:
         return "Not recorded"
     raw = str(value).strip()
-    for parser in (lambda x: datetime.fromisoformat(x.replace("Z", "+00:00")),):
-        try:
-            dt = parser(raw).replace(microsecond=0)
-            if dt.tzinfo:
-                return dt.strftime("%d %B %Y, %H:%M UTC")
-            return dt.strftime("%d %B %Y, %H:%M")
-        except Exception:
-            pass
-    # fallback: try common formats
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00")).replace(microsecond=0)
+        return dt.strftime("%d %B %Y, %H:%M UTC") if dt.tzinfo else dt.strftime("%d %B %Y, %H:%M")
+    except Exception:
+        pass
     for fmt in ("%Y-%m-%dT%H:%M:%S.%f", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
         try:
             dt = datetime.strptime(raw[:26], fmt)
-            if fmt == "%Y-%m-%d":
-                return dt.strftime("%d %B %Y")
-            return dt.strftime("%d %B %Y, %H:%M")
+            return dt.strftime("%d %B %Y") if fmt == "%Y-%m-%d" else dt.strftime("%d %B %Y, %H:%M")
         except Exception:
             continue
     return raw
@@ -85,95 +74,82 @@ def _fmt_date(value: Any) -> str:
 
 def _method_label(method_id: Any) -> str:
     raw = str(method_id or "Not recorded")
-    mapping = {
-        "SS-TOTAL-SENSIBLE-LATENT-v1": "Steady-state sensible and latent cooling load (v1)",
-    }
+    mapping = {"SS-TOTAL-SENSIBLE-LATENT-v1": "Steady-state sensible and latent cooling load (v1)"}
     return mapping.get(raw, raw.replace("-", " ").replace("_", " ").strip().capitalize())
 
 
-def _label_friendly(key: str) -> str:
-    special = {
-        "db": "DB", "wb": "WB", "rh": "RH", "m2": "m2", "kw": "kW", "w": "W", "id": "ID", "ach": "ACH",
-        "lps": "L/s", "c": "C",
-    }
-    parts = key.replace("_", " ").strip().split()
+def _label(key: str) -> str:
+    special = {"db": "DB", "wb": "WB", "rh": "RH", "m2": "m²", "m3": "m³", "kw": "kW", "id": "ID", "ach": "ACH", "lps": "L/s", "c": "C", "tr": "TR"}
     out = []
-    for p in parts:
-        low = p.lower()
-        if low in special:
-            out.append(special[low])
-        else:
-            out.append(p.capitalize())
+    for part in key.replace("_", " ").split():
+        out.append(special.get(part.lower(), part.capitalize()))
     return " ".join(out)
 
 
-def _source_label(key: str, sources: dict[str, Any], inputs: dict[str, Any], geometry: dict[str, Any]) -> str:
+def _source(key: str, sources: dict[str, Any], inputs: dict[str, Any]) -> str:
     if key in ("floor_area_m2", "volume_m3", "gross_wall_area_m2", "net_wall_area_m2"):
         return "Calculated"
-    val = inputs.get(key)
-    if val is None or val == "":
+    if inputs.get(key) in (None, ""):
         return "Not provided"
-    raw = sources.get(key, "assumed")
-    return SOURCE_LABELS.get(str(raw), _label_friendly(str(raw)))
+    return SOURCE_LABELS.get(str(sources.get(key, "assumed")), "Assumed")
 
 
-def _kv_table(rows: list[list[Any]], widths: list[float]) -> Table:
-    t = Table(rows, colWidths=widths, hAlign="LEFT")
-    t.setStyle(TableStyle([
-        ("FONTNAME", (0,0), (-1,-1), "Helvetica"),
-        ("FONTSIZE", (0,0), (-1,-1), 8.6),
-        ("TEXTCOLOR", (0,0), (-1,-1), INK_SOFT),
-        ("VALIGN", (0,0), (-1,-1), "TOP"),
-        ("ROWBACKGROUNDS", (0,0), (-1,-1), [WHITE, PAPER]),
-        ("LINEBELOW", (0,0), (-1,-1), 0.4, LINE),
-        ("LEFTPADDING", (0,0), (-1,-1), 7),
-        ("RIGHTPADDING", (0,0), (-1,-1), 7),
-        ("TOPPADDING", (0,0), (-1,-1), 6),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 6),
-    ]))
+def _box(content: list[list[Any]], widths: list[float], style: TableStyle) -> Table:
+    t = Table(content, colWidths=widths, hAlign="LEFT")
+    t.setStyle(style)
     return t
 
 
-def _data_table(data: list[list[Any]], widths: list[float], header_bg=INK) -> Table:
-    t = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
-    t.setStyle(TableStyle([
-        ("BACKGROUND", (0,0), (-1,0), header_bg),
-        ("TEXTCOLOR", (0,0), (-1,0), WHITE),
-        ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"),
-        ("FONTNAME", (0,1), (-1,-1), "Helvetica"),
-        ("FONTSIZE", (0,0), (-1,-1), 8.5),
-        ("TEXTCOLOR", (0,1), (-1,-1), INK_SOFT),
-        ("VALIGN", (0,0), (-1,-1), "TOP"),
-        ("ROWBACKGROUNDS", (0,1), (-1,-1), [WHITE, PAPER]),
-        ("LINEBELOW", (0,1), (-1,-1), 0.4, LINE),
-        ("LEFTPADDING", (0,0), (-1,-1), 7),
-        ("RIGHTPADDING", (0,0), (-1,-1), 7),
-        ("TOPPADDING", (0,0), (-1,-1), 6),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 6),
+def _data_table(rows: list[list[Any]], widths: list[float], accent_header: bool = True) -> Table:
+    return _box(rows, widths, TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), ACCENT if accent_header else TEXT),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 9),
+        ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+        ("TEXTCOLOR", (0, 1), (-1, -1), TEXT),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [SURFACE, BG]),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.5, BORDER),
+        ("BOX", (0, 0), (-1, -1), 0.75, BORDER),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
     ]))
-    return t
 
 
-def _metric_card(label: str, value: str, unit: str, styles: dict[str, ParagraphStyle]) -> Table:
-    inner = Table([
-        [_p(label.upper(), styles["metric_label"])],
-        [_p(value, styles["metric_value"])],
-        [_p(unit, styles["metric_unit"])],
-    ], colWidths=[38*mm])
-    inner.setStyle(TableStyle([
-        ("BACKGROUND", (0,0), (-1,-1), WHITE),
-        ("BOX", (0,0), (-1,-1), 0.6, LINE),
-        ("LINEABOVE", (0,0), (-1,0), 2, ACCENT),
-        ("LEFTPADDING", (0,0), (-1,-1), 8),
-        ("RIGHTPADDING", (0,0), (-1,-1), 8),
-        ("TOPPADDING", (0,0), (0,0), 8),
-        ("BOTTOMPADDING", (0,0), (0,0), 2),
-        ("TOPPADDING", (0,1), (0,1), 0),
-        ("BOTTOMPADDING", (0,1), (0,1), 0),
-        ("TOPPADDING", (0,2), (0,2), 2),
-        ("BOTTOMPADDING", (0,2), (0,2), 8),
+def _kv(rows: list[list[Any]], widths: list[float]) -> Table:
+    return _box(rows, widths, TableStyle([
+        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+        ("FONTNAME", (1, 0), (1, -1), "Helvetica"),
+        ("FONTNAME", (2, 0), (2, -1), "Helvetica-Bold"),
+        ("FONTNAME", (3, 0), (3, -1), "Helvetica"),
+        ("FONTSIZE", (0, 0), (-1, -1), 9),
+        ("TEXTCOLOR", (0, 0), (-1, -1), TEXT),
+        ("ROWBACKGROUNDS", (0, 0), (-1, -1), [SURFACE, BG]),
+        ("BOX", (0, 0), (-1, -1), 0.75, BORDER),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.5, BORDER),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
     ]))
-    return inner
+
+
+def _on_page(canvas, doc):
+    canvas.saveState()
+    canvas.setFillColor(BG)
+    canvas.rect(0, 0, A4[0], A4[1], fill=1, stroke=0)
+    canvas.setStrokeColor(BORDER)
+    canvas.setLineWidth(0.75)
+    canvas.line(18 * mm, 12 * mm, A4[0] - 18 * mm, 12 * mm)
+    canvas.setFillColor(MUTED)
+    canvas.setFont("Helvetica", 8)
+    canvas.drawString(18 * mm, 8.5 * mm, "HVACision AI  |  Preliminary cooling-load assessment")
+    canvas.drawRightString(A4[0] - 18 * mm, 8.5 * mm, f"Page {doc.page}")
+    canvas.restoreState()
 
 
 def generate_report_pdf(assessment: dict[str, Any]) -> bytes:
@@ -189,210 +165,152 @@ def generate_report_pdf(assessment: dict[str, Any]) -> bytes:
     design = calculation.get("design_conditions") or {}
 
     ss = getSampleStyleSheet()
-    S = {
-        "eyebrow": ParagraphStyle("eyebrow", parent=ss["BodyText"], fontName="Helvetica-Bold", fontSize=7.5, leading=10, textColor=ACCENT, letterSpacing=1.4, spaceAfter=6),
-        "title": ParagraphStyle("title", parent=ss["Heading1"], fontName="Helvetica-Bold", fontSize=26, leading=30, textColor=INK, spaceAfter=4),
-        "subtitle": ParagraphStyle("subtitle", parent=ss["BodyText"], fontName="Helvetica", fontSize=9.5, leading=14, textColor=MUTED, spaceAfter=0),
-        "meta": ParagraphStyle("meta", parent=ss["BodyText"], fontName="Helvetica", fontSize=8.5, leading=13, textColor=MUTED, alignment=TA_RIGHT),
-        "meta_label": ParagraphStyle("meta_label", parent=ss["BodyText"], fontName="Helvetica-Bold", fontSize=7, leading=10, textColor=MUTED, alignment=TA_RIGHT, letterSpacing=0.8),
-        "section": ParagraphStyle("section", parent=ss["Heading2"], fontName="Helvetica-Bold", fontSize=11.5, leading=14, textColor=INK, spaceBefore=14, spaceAfter=7),
-        "body": ParagraphStyle("body", parent=ss["BodyText"], fontName="Helvetica", fontSize=9, leading=14, textColor=INK_SOFT, spaceAfter=4),
-        "small": ParagraphStyle("small", parent=ss["BodyText"], fontName="Helvetica", fontSize=8, leading=12, textColor=MUTED, spaceAfter=2),
-        "cell": ParagraphStyle("cell", parent=ss["BodyText"], fontName="Helvetica", fontSize=8.5, leading=12, textColor=INK_SOFT),
-        "cell_bold": ParagraphStyle("cell_bold", parent=ss["BodyText"], fontName="Helvetica-Bold", fontSize=8.5, leading=12, textColor=INK),
-        "metric_label": ParagraphStyle("metric_label", parent=ss["BodyText"], fontName="Helvetica-Bold", fontSize=6.8, leading=9, textColor=MUTED, letterSpacing=0.8),
-        "metric_value": ParagraphStyle("metric_value", parent=ss["BodyText"], fontName="Helvetica-Bold", fontSize=20, leading=24, textColor=INK),
-        "metric_unit": ParagraphStyle("metric_unit", parent=ss["BodyText"], fontName="Helvetica", fontSize=8, leading=10, textColor=MUTED),
-        "disclaimer": ParagraphStyle("disclaimer", parent=ss["BodyText"], fontName="Helvetica", fontSize=8, leading=12, textColor=INK_SOFT),
-    }
+    body = ParagraphStyle("body", parent=ss["BodyText"], fontName="Helvetica", fontSize=10, leading=16, textColor=TEXT, spaceAfter=0)
+    muted = ParagraphStyle("muted", parent=body, fontSize=9, leading=14, textColor=MUTED)
+    h1 = ParagraphStyle("h1", parent=ss["Heading1"], fontName="Helvetica-Bold", fontSize=25, leading=31, textColor=TEXT, spaceAfter=4)
+    h2 = ParagraphStyle("h2", parent=ss["Heading2"], fontName="Helvetica-Bold", fontSize=14, leading=20, textColor=TEXT, spaceBefore=16, spaceAfter=8)
+    eyebrow = ParagraphStyle("eyebrow", parent=body, fontName="Helvetica-Bold", fontSize=8, leading=10, textColor=ACCENT, letterSpacing=1, spaceAfter=8)
+    label = ParagraphStyle("label", parent=body, fontName="Helvetica-Bold", fontSize=8, leading=10, textColor=MUTED, letterSpacing=0.5)
+    cell = ParagraphStyle("cell", parent=body, fontSize=9, leading=13, textColor=TEXT)
+    cell_m = ParagraphStyle("cellm", parent=cell, textColor=MUTED)
+    cell_b = ParagraphStyle("cellb", parent=cell, fontName="Helvetica-Bold")
+    code = ParagraphStyle("code", parent=body, fontName="Courier", fontSize=8.5, leading=11, textColor=MUTED)
 
-    created_at = _fmt_date(assessment.get("created_at") or project.get("created_at"))
-    method_id = calculation.get("method_id") or "Not recorded"
-    method_label = _method_label(method_id)
     project_name = str(project.get("project_name") or "Unknown project")
     room_name = str(room.get("room_name") or "Room")
     location = str(project.get("location") or "Not provided")
+    created_at = _fmt_date(assessment.get("created_at") or project.get("created_at"))
+    method_id = str(calculation.get("method_id") or "Not recorded")
+    method_label = _method_label(method_id)
 
-    # Cover/header
-    meta_block = Table([
-        [_p("PROJECT", S["meta_label"])],
-        [_p(project_name, S["meta"])],
-        [_p("ROOM", S["meta_label"])],
-        [_p(room_name, S["meta"])],
-        [_p("CREATED", S["meta_label"])],
-        [_p(created_at, S["meta"])],
-    ], colWidths=[60*mm])
-    meta_block.setStyle(TableStyle([
-        ("LEFTPADDING",(0,0),(-1,-1),0),("RIGHTPADDING",(0,0),(-1,-1),0),
-        ("TOPPADDING",(0,0),(-1,-1),0),("BOTTOMPADDING",(0,0),(-1,-1),2),
-        ("TOPPADDING",(0,2),(0,2),5),("TOPPADDING",(0,4),(0,4),5),
+    story: list[Any] = []
+
+    header = _box([[
+        [_p("HVACISION AI", eyebrow),
+         _p("Preliminary Cooling-Load Assessment", h1),
+         _p("A traceable, single-room cooling-load estimate based on the saved calculation record. This document is for preliminary decision support only.", muted)],
+        [_p("PROJECT", label), _p(project_name, body), Spacer(1, 2 * mm),
+         _p("ROOM", label), _p(room_name, body), Spacer(1, 2 * mm),
+         _p("CREATED", label), _p(created_at, body)]
+    ]], [112 * mm, 62 * mm], TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), SURFACE),
+        ("BOX", (0, 0), (-1, -1), 0.75, BORDER),
+        ("LINEABOVE", (0, 0), (-1, 0), 2, ACCENT),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 14),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 14),
+        ("TOPPADDING", (0, 0), (-1, -1), 14),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 14),
     ]))
+    story.append(header)
+    story.append(Spacer(1, 6 * mm))
 
-    header = Table([[
-        [ _p("HVACISION AI", S["eyebrow"]),
-          _p("Preliminary Cooling-Load Assessment", S["title"]),
-          _p("A traceable, single-room cooling-load estimate based on the saved calculation record. This document is decision support, not a certified HVAC design.", S["subtitle"]),
-        ],
-        meta_block
-    ]], colWidths=[110*mm, 60*mm])
-    header.setStyle(TableStyle([
-        ("VALIGN",(0,0),(-1,-1),"TOP"),
-        ("LEFTPADDING",(0,0),(-1,-1),0),("RIGHTPADDING",(0,0),(-1,-1),0),
-        ("TOPPADDING",(0,0),(-1,-1),0),("BOTTOMPADDING",(0,0),(-1,-1),0),
+    story.append(_p("Key results", h2))
+    metrics = _box([[
+        [_p("TOTAL COOLING LOAD", label), Spacer(1, 1 * mm), _p(_fmt(conversions.get("total_kw", calculation.get("total_kw"))), ParagraphStyle("mv", parent=body, fontName="Helvetica-Bold", fontSize=22, leading=26, textColor=TEXT)), _p("kW", muted)],
+        [_p("SENSIBLE LOAD", label), Spacer(1, 1 * mm), _p(_fmt(conversions.get("sensible_kw")), ParagraphStyle("mv2", parent=body, fontName="Helvetica-Bold", fontSize=22, leading=26, textColor=TEXT)), _p("kW", muted)],
+        [_p("LATENT LOAD", label), Spacer(1, 1 * mm), _p(_fmt(conversions.get("latent_kw")), ParagraphStyle("mv3", parent=body, fontName="Helvetica-Bold", fontSize=22, leading=26, textColor=TEXT)), _p("kW", muted)],
+        [_p("EQUIVALENT SIZE", label), Spacer(1, 1 * mm), _p(_fmt(conversions.get("total_tr", calculation.get("total_tr"))), ParagraphStyle("mv4", parent=body, fontName="Helvetica-Bold", fontSize=22, leading=26, textColor=TEXT)), _p("TR", muted)],
+    ]], [43.5 * mm] * 4, TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), SURFACE),
+        ("BOX", (0, 0), (-1, -1), 0.75, BORDER),
+        ("INNERGRID", (0, 0), (-1, -1), 0.5, BORDER),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 10),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+        ("TOPPADDING", (0, 0), (-1, -1), 10),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
     ]))
+    story.append(metrics)
+    story.append(Spacer(1, 2 * mm))
+    story.append(_p(f"Method: {method_label}", muted))
+    story.append(_p(f"Method ID: {method_id}", code))
 
-    story: list[Any] = [header, Spacer(1, 5*mm)]
-    story.append(Table([[""]], colWidths=[170*mm], style=TableStyle([("LINEBELOW",(0,0),(-1,-1),0.8,LINE)])))
-    story.append(Spacer(1, 5*mm))
+    story.append(_p("1. Project and room details", h2))
+    story.append(_kv([
+        [_p("Project name", cell_b), _p(project_name, cell), _p("Building type", cell_b), _p(_label(str(project.get("building_type", "Unknown"))), cell)],
+        [_p("Location", cell_b), _p(location, cell), _p("Room name", cell_b), _p(room_name, cell)],
+        [_p("Floor level", cell_b), _p(str(inputs.get("floor_level") or "Not provided"), cell), _p("Assessment date", cell_b), _p(created_at, cell)],
+    ], [30 * mm, 57 * mm, 30 * mm, 57 * mm]))
 
-    # Key results
-    total_kw = _fmt(conversions.get("total_kw", calculation.get("total_kw")), 2)
-    sensible_kw = _fmt(conversions.get("sensible_kw"), 2)
-    latent_kw = _fmt(conversions.get("latent_kw"), 2)
-    total_tr = _fmt(conversions.get("total_tr", calculation.get("total_tr")), 2)
-    metrics = Table([[
-        _metric_card("Total cooling load", total_kw, "kW", S),
-        _metric_card("Sensible load", sensible_kw, "kW", S),
-        _metric_card("Latent load", latent_kw, "kW", S),
-        _metric_card("Equivalent size", total_tr, "TR", S),
-    ]], colWidths=[42.5*mm]*4)
-    metrics.setStyle(TableStyle([
-        ("LEFTPADDING",(0,0),(-1,-1),0),("RIGHTPADDING",(0,0),(-1,-1),0),
-        ("TOPPADDING",(0,0),(-1,-1),0),("BOTTOMPADDING",(0,0),(-1,-1),0),
-        ("VALIGN",(0,0),(-1,-1),"TOP"),
-    ]))
-    story += [_p("Key results", S["section"]), metrics]
-    story.append(Spacer(1, 2*mm))
-    story.append(_p(f"Method: {method_label} ({method_id}).  Location: {location}.", S["small"]))
-
-    # 1. Project details
-    detail_rows = [
-        [_p("Project name", S["cell_bold"]), _p(project_name, S["cell"]), _p("Building type", S["cell_bold"]), _p(_label_friendly(str(project.get("building_type","Unknown"))), S["cell"])],
-        [_p("Location", S["cell_bold"]), _p(location, S["cell"]), _p("Room name", S["cell_bold"]), _p(room_name, S["cell"])],
-        [_p("Floor level", S["cell_bold"]), _p(str(inputs.get("floor_level") or "Not provided"), S["cell"]), _p("Assessment date", S["cell_bold"]), _p(created_at, S["cell"])],
-    ]
-    story += [_p("1. Project and room details", S["section"]), _kv_table(detail_rows, [30*mm,55*mm,30*mm,55*mm])]
-
-    # 2. Inputs
-    input_rows = [[_p("Input", S["cell_bold"]), _p("Value", S["cell_bold"]), _p("Source", S["cell_bold"])]]
+    story.append(_p("2. Inputs and source labels", h2))
+    input_rows = [[_p("Input", cell_b), _p("Value", cell_b), _p("Source", cell_b)]]
     input_fields = [
-        ("length_m", "m"), ("width_m", "m"), ("height_m", "m"),
-        ("floor_area_m2", "m2"), ("volume_m3", "m3"),
-        ("wall_type", ""), ("roof_type", ""), ("window_area_m2", "m2"),
-        ("orientation", ""), ("glazing_type", ""), ("shading_type", ""),
+        ("length_m", "m"), ("width_m", "m"), ("height_m", "m"), ("floor_area_m2", "m²"), ("volume_m3", "m³"),
+        ("wall_type", ""), ("roof_type", ""), ("window_area_m2", "m²"), ("orientation", ""), ("glazing_type", ""), ("shading_type", ""),
         ("occupants", "persons"), ("lighting_w", "W"), ("equipment_w", "W"),
-        ("indoor_db_c", "deg C"), ("indoor_rh_pct", "%"),
-        ("outdoor_db_c", "deg C"), ("outdoor_wb_c", "deg C"), ("outdoor_rh_pct", "%"),
+        ("indoor_db_c", "°C"), ("indoor_rh_pct", "%"), ("outdoor_db_c", "°C"), ("outdoor_wb_c", "°C"), ("outdoor_rh_pct", "%"),
         ("ventilation_lps_per_person", "L/s per person"), ("infiltration_ach", "ACH"),
     ]
     for key, unit in input_fields:
         value = geometry.get(key, inputs.get(key))
-        source = _source_label(key, sources, inputs, geometry)
-        if value is None or value == "":
-            value_text = "Not provided"
-        else:
-            value_text = _fmt(value)
-            if unit:
-                value_text = f"{value_text} {unit}"
-        input_rows.append([_p(_label_friendly(key), S["cell"]), _p(value_text, S["cell"]), _p(source, S["cell"])])
-    story += [
-        _p("2. Inputs and source labels", S["section"]),
-        _data_table(input_rows, [72*mm, 58*mm, 40*mm]),
-        Spacer(1, 1.5*mm),
-        _p("Every input is shown with its source label. Missing values are marked as not provided and were not invented.", S["small"]),
-    ]
+        src = _source(key, sources, inputs)
+        value_text = "Not provided" if value in (None, "") else f"{_fmt(value)} {unit}".strip()
+        input_rows.append([_p(_label(key), cell), _p(value_text, cell), _p(src, cell_m)])
+    story.append(_data_table(input_rows, [72 * mm, 62 * mm, 40 * mm]))
+    story.append(Spacer(1, 2 * mm))
+    story.append(_p("Every input is shown with its source label. Missing values are marked as not provided.", muted))
 
-    # 3. Breakdown
-    breakdown_rows = [[_p("Contributor", S["cell_bold"]), _p("Sensible (W)", S["cell_bold"]), _p("Latent (W)", S["cell_bold"]), _p("Total (W)", S["cell_bold"])]]
+    story.append(_p("3. Load breakdown", h2))
+    story.append(_p(f"Outdoor {_fmt(design.get('outdoor_db_c'))} °C DB  |  Indoor {_fmt(design.get('indoor_db_c'))} °C DB  |  Temperature difference {_fmt(design.get('delta_t_k'))} K", muted))
+    story.append(Spacer(1, 2 * mm))
+    b_rows = [[_p("Contributor", cell_b), _p("Sensible (W)", cell_b), _p("Latent (W)", cell_b), _p("Total (W)", cell_b)]]
     for item in calculation.get("component_breakdown", []):
-        breakdown_rows.append([
-            _p(item.get("label", item.get("key", "")), S["cell"]),
-            _p(_fmt(item.get("sensible_w", 0.0)), S["cell"]),
-            _p(_fmt(item.get("latent_w", 0.0)), S["cell"]),
-            _p(_fmt(item.get("total_w", 0.0)), S["cell_bold"]),
-        ])
-    story += [
-        _p("3. Load breakdown", S["section"]),
-        _p(f"Outdoor { _fmt(design.get('outdoor_db_c')) } deg C DB  |  Indoor { _fmt(design.get('indoor_db_c')) } deg C DB  |  Temperature difference { _fmt(design.get('delta_t_k')) } K", S["small"]),
-        Spacer(1, 1*mm),
-        _data_table(breakdown_rows, [82*mm, 29*mm, 29*mm, 30*mm]),
-    ]
+        b_rows.append([_p(item.get("label", item.get("key", "")), cell), _p(_fmt(item.get("sensible_w", 0)), cell), _p(_fmt(item.get("latent_w", 0)), cell), _p(_fmt(item.get("total_w", 0)), cell_b)])
+    if len(b_rows) == 1:
+        b_rows.append([_p("No breakdown data", cell_m), _p("—", cell_m), _p("—", cell_m), _p("—", cell_m)])
+    story.append(_data_table(b_rows, [82 * mm, 30 * mm, 30 * mm, 32 * mm]))
 
-    # 4. Total
-    sensible_w = calculation.get("sensible_load_w", 0.0)
-    latent_w = calculation.get("latent_load_w", 0.0)
-    total_w = calculation.get("total_load_w", 0.0)
-    story += [
-        _p("4. Calculated cooling load", S["section"]),
-        _data_table([
-            [_p("Load component", S["cell_bold"]), _p("Watts", S["cell_bold"]), _p("Kilowatts", S["cell_bold"]), _p("BTU/h", S["cell_bold"]), _p("TR", S["cell_bold"])],
-            [_p("Sensible", S["cell"]), _p(_fmt(sensible_w), S["cell"]), _p(_fmt(conversions.get("sensible_kw")), S["cell"]), _p("—", S["cell"]), _p("—", S["cell"])],
-            [_p("Latent", S["cell"]), _p(_fmt(latent_w), S["cell"]), _p(_fmt(conversions.get("latent_kw")), S["cell"]), _p("—", S["cell"]), _p("—", S["cell"])],
-            [_p("Total", S["cell_bold"]), _p(_fmt(total_w), S["cell_bold"]), _p(_fmt(conversions.get("total_kw"), 3), S["cell_bold"]), _p(_fmt(conversions.get("total_btu_h"), 1), S["cell_bold"]), _p(_fmt(conversions.get("total_tr"), 3), S["cell_bold"])],
-        ], [36*mm, 33*mm, 33*mm, 38*mm, 30*mm]),
-        Spacer(1, 1.5*mm),
-        _p("Conversion basis: 1 TR = 12,000 BTU/h = 3.517 kW. Totals are calculated values, not equipment catalog ratings.", S["small"]),
-    ]
+    story.append(_p("4. Calculated cooling load", h2))
+    story.append(_data_table([
+        [_p("Load component", cell_b), _p("Watts", cell_b), _p("Kilowatts", cell_b), _p("BTU/h", cell_b), _p("TR", cell_b)],
+        [_p("Sensible", cell), _p(_fmt(calculation.get("sensible_load_w", 0)), cell), _p(_fmt(conversions.get("sensible_kw")), cell), _p("—", cell_m), _p("—", cell_m)],
+        [_p("Latent", cell), _p(_fmt(calculation.get("latent_load_w", 0)), cell), _p(_fmt(conversions.get("latent_kw")), cell), _p("—", cell_m), _p("—", cell_m)],
+        [_p("Total", cell_b), _p(_fmt(calculation.get("total_load_w", 0)), cell_b), _p(_fmt(conversions.get("total_kw"), 3), cell_b), _p(_fmt(conversions.get("total_btu_h"), 1), cell_b), _p(_fmt(conversions.get("total_tr"), 3), cell_b)],
+    ], [36 * mm, 33 * mm, 33 * mm, 38 * mm, 34 * mm]))
+    story.append(Spacer(1, 2 * mm))
+    story.append(_p("Conversion basis: 1 TR = 12,000 BTU/h = 3.517 kW.", muted))
 
-    # 5. Capacity
-    cap_rows = []
+    story.append(_p("5. Capacity guidance", h2))
+    story.append(_p(capacity.get("explanation") or capacity.get("reason") or "No guidance available.", body))
     if capacity.get("recommended"):
         rng = capacity.get("capacity_range_kw") or {}
-        cap_rows = [
-            [_p("Recommended range", S["cell_bold"]), _p(f"{_fmt(rng.get('min'))} to {_fmt(rng.get('max'))} kW", S["cell"])],
-            [_p("Selected nominal capacity", S["cell_bold"]), _p(f"{_fmt(capacity.get('selected_capacity_tr'), 1)} TR ({_fmt(capacity.get('selected_capacity_kw'))} kW)", S["cell"])],
-            [_p("Difference from load", S["cell_bold"]), _p(f"{_fmt(capacity.get('difference_kw'))} kW ({_fmt(capacity.get('difference_pct'), 1)}%)", S["cell"])],
-            [_p("Flags", S["cell_bold"]), _p(", ".join(capacity.get("flags") or ["None"]), S["cell"])],
-        ]
-    story += [_p("5. Capacity guidance", S["section"]), _p(capacity.get("explanation") or capacity.get("reason") or "No guidance available.", S["body"])]
-    if cap_rows:
-        story.append(Spacer(1, 1*mm))
-        story.append(_kv_table(cap_rows, [55*mm, 115*mm]))
+        story.append(Spacer(1, 2 * mm))
+        story.append(_kv([
+            [_p("Recommended range", cell_b), _p(f"{_fmt(rng.get('min'))} to {_fmt(rng.get('max'))} kW", cell), _p("Selected nominal", cell_b), _p(f"{_fmt(capacity.get('selected_capacity_tr'), 1)} TR ({_fmt(capacity.get('selected_capacity_kw'))} kW)", cell)],
+            [_p("Difference from load", cell_b), _p(f"{_fmt(capacity.get('difference_kw'))} kW ({_fmt(capacity.get('difference_pct'), 1)}%)", cell), _p("Flags", cell_b), _p(", ".join(capacity.get("flags") or ["None"]), cell)],
+        ], [34 * mm, 53 * mm, 30 * mm, 57 * mm]))
 
-    # 6. Recommendations
-    rec_rows = [[_p("Priority", S["cell_bold"]), _p("Contributor", S["cell_bold"]), _p("Recommendation", S["cell_bold"])]]
+    story.append(_p("6. Energy-efficiency recommendations", h2))
+    r_rows = [[_p("Priority", cell_b), _p("Contributor", cell_b), _p("Recommendation", cell_b)]]
     for rec in recommendations:
-        rec_rows.append([_p(str(rec.get("priority","")), S["cell"]), _p(rec.get("contributor_label",""), S["cell_bold"]), _p(rec.get("description",""), S["cell"])])
-    if len(rec_rows) == 1:
-        rec_rows.append([_p("—", S["cell"]), _p("No recommendations", S["cell"]), _p("No recommendation data was available.", S["cell"])])
-    story += [
-        _p("6. Energy-efficiency recommendations", S["section"]),
-        _data_table(rec_rows, [18*mm, 46*mm, 106*mm], header_bg=colors.HexColor("#2B3A36")),
-        Spacer(1, 1.5*mm),
-        _p("Recommendations are ranked by calculated contribution. No exact energy or cost savings are claimed.", S["small"]),
-    ]
+        r_rows.append([_p(str(rec.get("priority", "")), cell), _p(rec.get("contributor_label", ""), cell_b), _p(rec.get("description", ""), cell)])
+    if len(r_rows) == 1:
+        r_rows.append([_p("—", cell_m), _p("No recommendations", cell_m), _p("No recommendation data was available.", cell_m)])
+    story.append(_data_table(r_rows, [18 * mm, 46 * mm, 110 * mm], accent_header=True))
+    story.append(Spacer(1, 2 * mm))
+    story.append(_p("Recommendations are ranked by calculated contribution. No exact energy or cost savings are claimed.", muted))
 
-    # 7. Limitations
-    limitations = list(calculation.get("method_limits") or [])
-    limitations += [
+    story.append(_p("7. Limitations and disclaimer", h2))
+    lim = list(calculation.get("method_limits") or [])
+    lim += [
         "Preliminary decision-support tool only. Not a substitute for a qualified mechanical engineer, certified HVAC design, or a full professional load calculation.",
         "Material properties, solar values, and design conditions may include demonstration assumptions pending engineering review.",
         "AI-generated explanations do not alter deterministic calculation results.",
     ]
-    lim_rows = [[_p("No.", S["cell_bold"]), _p("Limitation / note", S["cell_bold"])]]
-    for i, text in enumerate(limitations, 1):
-        lim_rows.append([_p(str(i), S["cell"]), _p(text, S["cell"])])
-    story += [_p("7. Limitations and disclaimer", S["section"]), _data_table(lim_rows, [14*mm, 156*mm], header_bg=colors.HexColor("#3F474A"))]
+    l_rows = [[_p("No.", cell_b), _p("Limitation / note", cell_b)]]
+    for i, t in enumerate(lim, 1):
+        l_rows.append([_p(str(i), cell), _p(t, cell)])
+    story.append(_data_table(l_rows, [14 * mm, 160 * mm], accent_header=False))
 
     assumptions = calculation.get("assumptions") or []
     if assumptions:
-        story += [Spacer(1, 2*mm), _p("Assumptions recorded with this calculation", S["section"])]
+        story.append(_p("Assumptions recorded with this calculation", h2))
         for a in assumptions:
-            story.append(_p(f"• {a}", S["small"]))
+            story.append(_p(f"• {a}", muted))
 
-    buffer = BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=16*mm, rightMargin=16*mm, topMargin=14*mm, bottomMargin=16*mm,
+    buf = BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm,
                             title="HVACision AI Preliminary Assessment", author="HVACision AI")
-    def _footer(canvas, document):
-        canvas.saveState()
-        canvas.setStrokeColor(LINE)
-        canvas.setLineWidth(0.6)
-        canvas.line(16*mm, 12*mm, A4[0]-16*mm, 12*mm)
-        canvas.setFont("Helvetica", 7.5)
-        canvas.setFillColor(MUTED)
-        canvas.drawString(16*mm, 8.5*mm, "HVACision AI  |  Preliminary cooling-load assessment")
-        canvas.drawCentredString(A4[0]/2, 8.5*mm, "Not a certified HVAC design")
-        canvas.drawRightString(A4[0]-16*mm, 8.5*mm, f"Page {document.page}")
-        canvas.restoreState()
-    doc.build(story, onFirstPage=_footer, onLaterPages=_footer)
-    return buffer.getvalue()
+    doc.build(story, onFirstPage=_on_page, onLaterPages=_on_page)
+    return buf.getvalue()
