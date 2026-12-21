@@ -125,8 +125,12 @@ export default function AssessmentPage() {
               <h1 className="mt-3 font-display text-4xl tracking-[-0.04em] sm:text-5xl">
                 {record.room?.room_name ?? "Room assessment"}
               </h1>
-              <p className="mt-2 text-xs text-white/60">
-                {record.project?.project_name} · {fmtDate(record.created_at)} · {record.calculation.method_id}
+              <p className="mt-3 text-sm text-white/65">
+                {record.project?.project_name ?? "Project"}
+                <span className="mx-2 text-white/30">|</span>
+                {fmtDate(record.created_at)}
+                <span className="mx-2 text-white/30">|</span>
+                Method: {record.calculation.method_id}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -137,19 +141,25 @@ export default function AssessmentPage() {
                 onClick={() => void downloadReport("pdf")}
                 disabled={downloading !== null}
               >
-                {downloading === "pdf" ? "Preparing PDF…" : "PDF report"}
+                {downloading === "pdf" ? "Preparing PDF..." : "PDF report"}
               </Button>
               <Button
-                variant="ghost"
                 size="sm"
                 icon="download"
                 onClick={() => void downloadReport("json")}
                 disabled={downloading !== null}
+                className="bg-white/10 text-white ring-1 ring-inset ring-white/15 shadow-none hover:bg-white/20 hover:text-white"
               >
-                {downloading === "json" ? "Preparing JSON…" : "JSON export"}
+                {downloading === "json" ? "Preparing JSON..." : "JSON export"}
               </Button>
-              <Button variant="ghost" size="sm" icon="refresh" onClick={() => void refreshExplanations()} disabled={refreshing}>
-                {refreshing ? "Refreshing…" : "Refresh AI notes"}
+              <Button
+                size="sm"
+                icon="refresh"
+                onClick={() => void refreshExplanations()}
+                disabled={refreshing}
+                className="bg-transparent text-white/75 shadow-none hover:bg-white/10 hover:text-white"
+              >
+                {refreshing ? "Refreshing..." : "Refresh AI notes"}
               </Button>
             </div>
           </div>

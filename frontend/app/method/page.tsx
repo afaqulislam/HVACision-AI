@@ -143,10 +143,6 @@ export default function MethodPage() {
         </div>
         <ButtonLink href="/#get-started" iconRight="arrowRight">Open the workspace</ButtonLink>
       </section>
-
-      <p className="mt-8 text-[11px] leading-relaxed text-muted">
-        Full implementation notes live in <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-ink">backend/docs/method.md</code> and <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-ink">docs/production-checklist.md</code> in the repository.
-      </p>
     </Shell>
   );
 }
