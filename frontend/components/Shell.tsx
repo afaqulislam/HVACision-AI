@@ -48,8 +48,8 @@ export function Shell({
           className={cn(
             "mx-auto flex max-w-7xl items-center justify-between gap-4 rounded-full px-4 py-3 transition-all duration-500 ease-fluid sm:px-5",
             scrolled || open
-              ? "bg-[#FCFCFA]/88 shadow-soft ring-1 ring-inset ring-ink/[0.06] backdrop-blur-2xl"
-              : "bg-transparent",
+              ? "bg-[#FCFCFA]/92 shadow-soft ring-1 ring-inset ring-ink/[0.06] backdrop-blur-2xl"
+              : "bg-[#FCFCFA]/72 ring-1 ring-inset ring-ink/[0.04] backdrop-blur-xl",
           )}
         >
           <Link href="/" aria-label="HVACision AI home" className="shrink-0">

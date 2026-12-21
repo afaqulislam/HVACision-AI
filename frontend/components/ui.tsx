@@ -280,24 +280,30 @@ export function Reveal({
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
+    const show = () => node.classList.add("is-visible");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
-      node.classList.add("is-visible");
+      show();
       return;
     }
+    // Fallback: never leave content hidden if observer misses.
+    const fallback = window.setTimeout(show, 900);
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
+            show();
             io.unobserve(entry.target);
           }
         });
       },
-      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" },
+      { threshold: 0.08, rootMargin: "0px 0px -20px 0px" },
     );
     io.observe(node);
-    return () => io.disconnect();
+    return () => {
+      window.clearTimeout(fallback);
+      io.disconnect();
+    };
   }, []);
 
   return (

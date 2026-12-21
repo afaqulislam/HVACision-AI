@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 from html import escape
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 from reportlab.lib import colors
@@ -18,6 +19,8 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 BG = colors.HexColor("#F7F8FA")
@@ -26,6 +29,37 @@ TEXT = colors.HexColor("#17202E")
 MUTED = colors.HexColor("#5B6575")
 BORDER = colors.HexColor("#DDE1E8")
 ACCENT = colors.HexColor("#2451D6")
+
+_FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+
+def _register_fonts() -> dict[str, str]:
+    # Use the same typography as the web UI (Instrument Serif + Plus Jakarta Sans).
+    fonts = {
+        "display": "Helvetica-Bold",
+        "display-italic": "Helvetica-Oblique",
+        "body": "Helvetica",
+        "body-medium": "Helvetica",
+        "body-semibold": "Helvetica-Bold",
+        "body-bold": "Helvetica-Bold",
+        "mono": "Courier",
+    }
+    candidates = [
+        ("HV-Display", "InstrumentSerif-Regular.ttf", "display"),
+        ("HV-Display-Italic", "InstrumentSerif-Italic.ttf", "display-italic"),
+        ("HV-Body", "PlusJakartaSans-Regular.ttf", "body"),
+        ("HV-Body-Medium", "PlusJakartaSans-Medium.ttf", "body-medium"),
+        ("HV-Body-SemiBold", "PlusJakartaSans-SemiBold.ttf", "body-semibold"),
+        ("HV-Body-Bold", "PlusJakartaSans-Bold.ttf", "body-bold"),
+    ]
+    for name, filename, key in candidates:
+        path = _FONT_DIR / filename
+        if path.exists():
+            try:
+                pdfmetrics.registerFont(TTFont(name, str(path)))
+                fonts[key] = name
+            except Exception:
+                pass
+    return fonts
 
 SOURCE_LABELS = {
     "user-provided": "User provided",
@@ -100,13 +134,19 @@ def _box(content: list[list[Any]], widths: list[float], style: TableStyle) -> Ta
     return t
 
 
+def _font(name: str, fallback: str) -> str:
+    return name if name in pdfmetrics.getRegisteredFontNames() else fallback
+
+
 def _data_table(rows: list[list[Any]], widths: list[float], accent_header: bool = True) -> Table:
+    bold = _font("HV-Body-Bold", "Helvetica-Bold")
+    regular = _font("HV-Body", "Helvetica")
     return _box(rows, widths, TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), ACCENT if accent_header else TEXT),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTNAME", (0, 0), (-1, 0), bold),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
-        ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+        ("FONTNAME", (0, 1), (-1, -1), regular),
         ("TEXTCOLOR", (0, 1), (-1, -1), TEXT),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [SURFACE, BG]),
         ("LINEBELOW", (0, 0), (-1, -1), 0.5, BORDER),
@@ -120,11 +160,13 @@ def _data_table(rows: list[list[Any]], widths: list[float], accent_header: bool 
 
 
 def _kv(rows: list[list[Any]], widths: list[float]) -> Table:
+    bold = _font("HV-Body-Bold", "Helvetica-Bold")
+    regular = _font("HV-Body", "Helvetica")
     return _box(rows, widths, TableStyle([
-        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-        ("FONTNAME", (1, 0), (1, -1), "Helvetica"),
-        ("FONTNAME", (2, 0), (2, -1), "Helvetica-Bold"),
-        ("FONTNAME", (3, 0), (3, -1), "Helvetica"),
+        ("FONTNAME", (0, 0), (0, -1), bold),
+        ("FONTNAME", (1, 0), (1, -1), regular),
+        ("FONTNAME", (2, 0), (2, -1), bold),
+        ("FONTNAME", (3, 0), (3, -1), regular),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
         ("TEXTCOLOR", (0, 0), (-1, -1), TEXT),
         ("ROWBACKGROUNDS", (0, 0), (-1, -1), [SURFACE, BG]),
@@ -146,7 +188,8 @@ def _on_page(canvas, doc):
     canvas.setLineWidth(0.75)
     canvas.line(18 * mm, 12 * mm, A4[0] - 18 * mm, 12 * mm)
     canvas.setFillColor(MUTED)
-    canvas.setFont("Helvetica", 8)
+    font_name = "HV-Body" if "HV-Body" in pdfmetrics.getRegisteredFontNames() else "Helvetica"
+    canvas.setFont(font_name, 8)
     canvas.drawString(18 * mm, 8.5 * mm, "HVACision AI  |  Preliminary cooling-load assessment")
     canvas.drawRightString(A4[0] - 18 * mm, 8.5 * mm, f"Page {doc.page}")
     canvas.restoreState()
@@ -164,17 +207,18 @@ def generate_report_pdf(assessment: dict[str, Any]) -> bytes:
     conversions = calculation.get("conversions") or {}
     design = calculation.get("design_conditions") or {}
 
+    F = _register_fonts()
     ss = getSampleStyleSheet()
-    body = ParagraphStyle("body", parent=ss["BodyText"], fontName="Helvetica", fontSize=10, leading=16, textColor=TEXT, spaceAfter=0)
-    muted = ParagraphStyle("muted", parent=body, fontSize=9, leading=14, textColor=MUTED)
-    h1 = ParagraphStyle("h1", parent=ss["Heading1"], fontName="Helvetica-Bold", fontSize=25, leading=31, textColor=TEXT, spaceAfter=4)
-    h2 = ParagraphStyle("h2", parent=ss["Heading2"], fontName="Helvetica-Bold", fontSize=14, leading=20, textColor=TEXT, spaceBefore=16, spaceAfter=8)
-    eyebrow = ParagraphStyle("eyebrow", parent=body, fontName="Helvetica-Bold", fontSize=8, leading=10, textColor=ACCENT, letterSpacing=1, spaceAfter=8)
-    label = ParagraphStyle("label", parent=body, fontName="Helvetica-Bold", fontSize=8, leading=10, textColor=MUTED, letterSpacing=0.5)
-    cell = ParagraphStyle("cell", parent=body, fontSize=9, leading=13, textColor=TEXT)
-    cell_m = ParagraphStyle("cellm", parent=cell, textColor=MUTED)
-    cell_b = ParagraphStyle("cellb", parent=cell, fontName="Helvetica-Bold")
-    code = ParagraphStyle("code", parent=body, fontName="Courier", fontSize=8.5, leading=11, textColor=MUTED)
+    body = ParagraphStyle("body", parent=ss["BodyText"], fontName=F["body"], fontSize=10, leading=16, textColor=TEXT, spaceAfter=0)
+    muted = ParagraphStyle("muted", parent=body, fontName=F["body"], fontSize=9, leading=14, textColor=MUTED)
+    h1 = ParagraphStyle("h1", parent=ss["Heading1"], fontName=F["display"], fontSize=28, leading=32, textColor=TEXT, spaceAfter=4)
+    h2 = ParagraphStyle("h2", parent=ss["Heading2"], fontName=F["body-bold"], fontSize=14, leading=20, textColor=TEXT, spaceBefore=16, spaceAfter=8)
+    eyebrow = ParagraphStyle("eyebrow", parent=body, fontName=F["body-bold"], fontSize=8, leading=10, textColor=ACCENT, letterSpacing=1, spaceAfter=8)
+    label = ParagraphStyle("label", parent=body, fontName=F["body-bold"], fontSize=7.5, leading=10, textColor=MUTED, letterSpacing=0.6)
+    cell = ParagraphStyle("cell", parent=body, fontName=F["body"], fontSize=9, leading=13, textColor=TEXT)
+    cell_m = ParagraphStyle("cellm", parent=cell, fontName=F["body"], textColor=MUTED)
+    cell_b = ParagraphStyle("cellb", parent=cell, fontName=F["body-bold"])
+    code = ParagraphStyle("code", parent=body, fontName=F["mono"], fontSize=8.5, leading=11, textColor=MUTED)
 
     project_name = str(project.get("project_name") or "Unknown project")
     room_name = str(room.get("room_name") or "Room")
@@ -207,10 +251,10 @@ def generate_report_pdf(assessment: dict[str, Any]) -> bytes:
 
     story.append(_p("Key results", h2))
     metrics = _box([[
-        [_p("TOTAL COOLING LOAD", label), Spacer(1, 1 * mm), _p(_fmt(conversions.get("total_kw", calculation.get("total_kw"))), ParagraphStyle("mv", parent=body, fontName="Helvetica-Bold", fontSize=22, leading=26, textColor=TEXT)), _p("kW", muted)],
-        [_p("SENSIBLE LOAD", label), Spacer(1, 1 * mm), _p(_fmt(conversions.get("sensible_kw")), ParagraphStyle("mv2", parent=body, fontName="Helvetica-Bold", fontSize=22, leading=26, textColor=TEXT)), _p("kW", muted)],
-        [_p("LATENT LOAD", label), Spacer(1, 1 * mm), _p(_fmt(conversions.get("latent_kw")), ParagraphStyle("mv3", parent=body, fontName="Helvetica-Bold", fontSize=22, leading=26, textColor=TEXT)), _p("kW", muted)],
-        [_p("EQUIVALENT SIZE", label), Spacer(1, 1 * mm), _p(_fmt(conversions.get("total_tr", calculation.get("total_tr"))), ParagraphStyle("mv4", parent=body, fontName="Helvetica-Bold", fontSize=22, leading=26, textColor=TEXT)), _p("TR", muted)],
+        [_p("TOTAL COOLING LOAD", label), Spacer(1, 1 * mm), _p(_fmt(conversions.get("total_kw", calculation.get("total_kw"))), ParagraphStyle("mv", parent=body, fontName=F["display"], fontSize=24, leading=28, textColor=TEXT)), _p("kW", muted)],
+        [_p("SENSIBLE LOAD", label), Spacer(1, 1 * mm), _p(_fmt(conversions.get("sensible_kw")), ParagraphStyle("mv2", parent=body, fontName=F["display"], fontSize=24, leading=28, textColor=TEXT)), _p("kW", muted)],
+        [_p("LATENT LOAD", label), Spacer(1, 1 * mm), _p(_fmt(conversions.get("latent_kw")), ParagraphStyle("mv3", parent=body, fontName=F["display"], fontSize=24, leading=28, textColor=TEXT)), _p("kW", muted)],
+        [_p("EQUIVALENT SIZE", label), Spacer(1, 1 * mm), _p(_fmt(conversions.get("total_tr", calculation.get("total_tr"))), ParagraphStyle("mv4", parent=body, fontName=F["display"], fontSize=24, leading=28, textColor=TEXT)), _p("TR", muted)],
     ]], [43.5 * mm] * 4, TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), SURFACE),
         ("BOX", (0, 0), (-1, -1), 0.75, BORDER),
