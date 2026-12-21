@@ -266,7 +266,8 @@ export const api = {
       anchor.click();
       anchor.remove();
     } finally {
-      URL.revokeObjectURL(url);
+      // Give the browser time to start the download before releasing the URL.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   },
 };
