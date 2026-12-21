@@ -20,6 +20,7 @@ html {
 
 body {
   min-height: 100dvh;
+  overflow-x: clip;
   background: var(--canvas);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;

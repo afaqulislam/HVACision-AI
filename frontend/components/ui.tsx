@@ -177,7 +177,7 @@ export function Card({
     dark: "card-dark",
     glass: "rounded-[calc(2rem-0.375rem)] bg-white/70 p-6 shadow-soft ring-1 ring-inset ring-white/80 backdrop-blur-2xl",
   }[tone];
-  return <Tag className={cn(toneCls, className)}>{children}</Tag>;
+  return <Tag className={cn("min-w-0", toneCls, className)}>{children}</Tag>;
 }
 
 /* ── Stat tile ───────────────────────────────────────────────── */
