@@ -11,7 +11,7 @@ import secrets
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AliasChoices, Field, field_validator, model_validator
+from pydantic import AliasChoices, Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger("hvacision.config")
@@ -98,6 +98,34 @@ class Settings(BaseSettings):
         if "neon.tech" in url and "sslmode=" not in url:
             url = f"{url}{'&' if '?' in url else '?'}sslmode=require"
         return url
+
+    @field_validator("allow_signup", "ai_enabled", "allow_guest", mode="before")
+    @classmethod
+    def normalize_placeholder_boolean(cls, value: object, info: ValidationInfo) -> object:
+        """Ignore dashboard placeholders such as ``true|false``.
+
+        Copy/pasted environment tables often leave boolean values as the
+        literal placeholder ``true|false``. Pydantic rejects that at import and
+        takes the whole serverless function down, so fall back to the field's
+        safe default and log the misconfiguration.
+        """
+        if isinstance(value, str) and value.strip().lower() in {
+            "",
+            "true|false",
+            "false|true",
+            "true/false",
+            "false/true",
+            "t|f",
+            "placeholder",
+        }:
+            default = False if info.field_name == "allow_guest" else True
+            logger.warning(
+                "Ignoring placeholder value for %s; using default %s",
+                info.field_name,
+                default,
+            )
+            return default
+        return value
 
     @field_validator("trusted_hosts", mode="before")
     @classmethod

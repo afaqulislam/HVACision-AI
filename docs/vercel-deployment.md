@@ -24,9 +24,9 @@ Do **not** upload real secrets in `backend/.env`, `backend/.env.example` or `fro
 | `CORS_ORIGINS` | `https://hvacision-ai-aui.vercel.app` | Exact frontend origin, https only, no trailing slash. |
 | `TRUSTED_HOSTS` | `hvacision-ai-aui-backend.vercel.app` | **Hostname only** — no `https://`, no slash. A scheme here causes every request to be rejected. `*.vercel.app` is allowed automatically on Vercel. |
 | `ALLOW_GUEST` | `false` | Required for a real multi-user deployment. |
-| `ALLOW_SIGNUP` | `true` | Set `false` for invite-only access. |
+| `ALLOW_SIGNUP` | `true` | Set `false` for invite-only access. Use exactly `true` or `false` — a placeholder like `true|false` used to crash the function at startup (now degraded with a warning, but fix the dashboard value). |
 | `COOKIE_SAMESITE` | leave unset | Production defaults to `none`, which lets httpOnly refresh cookies work across the two Vercel domains. |
-| `AI_ENABLED` | `true` | Set `false` to force deterministic-only text. |
+| `AI_ENABLED` | `true` | Set `false` to force deterministic-only text. Use exactly `true` or `false`; `true|false` is a placeholder and must not be deployed. |
 | `GOOGLE_API_KEY` | server-side key | Use this or `GEMINI_API_KEY`, never both. Never prefix with `NEXT_PUBLIC_`. |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Pinned model. |
 | `AI_TIMEOUT_SECONDS` | `8` | Keep the request inside the serverless duration. |

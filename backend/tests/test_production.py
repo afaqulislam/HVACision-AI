@@ -44,6 +44,20 @@ def test_production_configuration_degrades_without_crashing():
     assert valid.cors_origin_list == ["https://app.example.com"]
 
 
+def test_placeholder_boolean_env_values_do_not_break_startup():
+    # Vercel dashboards can contain copy/pasted placeholders like "true|false".
+    # They must degrade to safe defaults instead of raising at import time.
+    settings = Settings(
+        _env_file=None,
+        allow_signup="true|false",
+        ai_enabled="true|false",
+        allow_guest="true|false",
+    )
+    assert settings.allow_signup is True
+    assert settings.ai_enabled is True
+    assert settings.allow_guest is False
+
+
 def test_security_headers_middleware():
     app = FastAPI()
     app.add_middleware(SecurityHeadersMiddleware)
