@@ -76,7 +76,13 @@ Do **not** upload real secrets in `backend/.env`, `backend/.env.example` or `fro
 6. Sign out and sign back in to confirm the cross-domain httpOnly refresh cookie works.
 7. Check the API `/api/readyz` endpoint after a database cold start.
 
-## 4. Custom domains / TLS
+## 4. Troubleshooting sign-in
+
+- **"Authentication required" immediately after sign-in:** the browser must send credentials across both Vercel domains. The frontend now stores the returned access token for the tab and sends it as a Bearer header, so sign-in no longer depends solely on cookies. For a deployed frontend, confirm `NEXT_PUBLIC_API_URL` is the backend URL and redeploy the frontend (this value is baked in at build time).
+- **Sign-in works but a reload logs out:** set `COOKIE_SAMESITE=lax` on the backend when both apps live under the same registrable domain (for example both `*.vercel.app`). `none` is correct when the domains are unrelated.
+- **Random logouts after a few minutes:** `SECRET_KEY` must be a fixed 32+ character value in Vercel. A missing key generates an ephemeral one per cold start, invalidating every token.
+
+## 5. Custom domains / TLS
 
 - Add both domains in Vercel and force HTTPS.
 - Update `CORS_ORIGINS` to the exact frontend domain.
