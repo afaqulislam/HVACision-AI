@@ -3,12 +3,11 @@
 @tailwind utilities;
 
 :root {
-  --canvas: #f6f8fc;
-  --ink: #071c33;
-  --brand: #2563eb;
-  --cyan: #06b6d4;
-  --accent: #f59e0b;
-  --line: #e4eaf2;
+  --canvas: #f6f5f1;
+  --ink: #181a1b;
+  --brand: #1f5c4e;
+  --accent: #c47a2c;
+  --line: #e6e4de;
 }
 
 * {
@@ -27,16 +26,16 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Ambient light: fixed, GPU-cheap, never attached to scrolling content. */
+/* Ambient light: warm paper atmosphere, no blue glow. */
 .ambient {
   position: fixed;
   inset: 0;
   z-index: -2;
   pointer-events: none;
   background:
-    radial-gradient(60rem 40rem at 12% -10%, rgba(37, 99, 235, 0.10), transparent 62%),
-    radial-gradient(48rem 36rem at 100% 8%, rgba(6, 182, 212, 0.09), transparent 60%),
-    radial-gradient(40rem 32rem at 70% 110%, rgba(245, 158, 11, 0.07), transparent 62%);
+    radial-gradient(70rem 44rem at 8% -8%, rgba(31, 92, 78, 0.06), transparent 62%),
+    radial-gradient(50rem 38rem at 92% 6%, rgba(196, 122, 44, 0.05), transparent 60%),
+    linear-gradient(180deg, #f8f7f3 0%, #f3f2ee 100%);
 }
 
 .grain {
@@ -44,13 +43,14 @@ body {
   inset: 0;
   z-index: 60;
   pointer-events: none;
-  opacity: 0.022;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.028;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 ::selection {
-  background: #bfdbfe;
-  color: #071c33;
+  background: #d8e7e1;
+  color: #181a1b;
 }
 
 :focus-visible {
@@ -60,17 +60,16 @@ body {
 }
 
 @layer components {
-  /* Double-bezel shell: a machined tray holding an inner glass plate. */
   .bezel {
-    @apply rounded-4xl bg-ink/[0.035] p-1.5 ring-1 ring-inset ring-ink/[0.04];
+    @apply rounded-4xl bg-ink/[0.035] p-1.5 ring-1 ring-inset ring-ink/[0.05];
   }
 
   .card {
-    @apply rounded-[calc(2rem-0.375rem)] bg-white/90 p-5 shadow-soft ring-1 ring-inset ring-white/80 backdrop-blur-xl;
+    @apply rounded-[calc(2rem-0.375rem)] bg-surface/95 p-6 shadow-soft ring-1 ring-inset ring-white/80 backdrop-blur-xl;
   }
 
   .card-dark {
-    @apply relative overflow-hidden rounded-[calc(2rem-0.375rem)] bg-ink p-6 text-white shadow-float;
+    @apply relative overflow-hidden rounded-[calc(2rem-0.375rem)] bg-ink p-6 text-[#F6F5F1] shadow-float;
   }
 
   .card-dark::after {
@@ -78,39 +77,39 @@ body {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(24rem 18rem at 100% 0%, rgba(34, 211, 238, 0.18), transparent 70%);
+    background: radial-gradient(28rem 20rem at 100% 0%, rgba(196, 122, 44, 0.12), transparent 72%);
   }
 
   .tile {
-    @apply rounded-2xl bg-canvas/80 p-4 ring-1 ring-inset ring-ink/[0.045];
+    @apply rounded-2xl bg-white/70 p-4 ring-1 ring-inset ring-ink/[0.06];
   }
 
   .eyebrow {
-    @apply inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-brand-700 ring-1 ring-inset ring-brand-100;
+    @apply inline-flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-ink-soft ring-1 ring-inset ring-ink/[0.08];
   }
 
   .section-title {
-    @apply text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-700;
+    @apply text-[11px] font-extrabold uppercase tracking-[0.2em] text-brand-700;
   }
 
   .label {
-    @apply mb-2 block text-[11px] font-bold uppercase tracking-[0.12em] text-ink-soft;
+    @apply mb-2 block text-[11px] font-bold uppercase tracking-[0.14em] text-ink-soft;
   }
 
   .input {
-    @apply w-full rounded-2xl border-0 bg-canvas/90 px-4 py-3 text-sm font-medium text-ink shadow-inset ring-1 ring-inset ring-ink/[0.07] transition-all duration-300 ease-fluid placeholder:text-muted/70 hover:ring-ink/[0.12] focus:bg-white focus:ring-2 focus:ring-brand-500/60;
+    @apply w-full rounded-2xl border-0 bg-white/80 px-4 py-3.5 text-sm font-medium text-ink shadow-inset ring-1 ring-inset ring-ink/[0.08] transition-all duration-300 ease-fluid placeholder:text-muted/70 hover:ring-ink/[0.16] focus:bg-white focus:ring-2 focus:ring-brand-600/30;
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2.5 rounded-full px-6 py-3 text-sm font-bold transition-all duration-500 ease-fluid active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+    @apply inline-flex items-center justify-center gap-2.5 rounded-full px-6 py-3 text-sm font-bold tracking-[-0.01em] transition-all duration-500 ease-fluid active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
   }
 
   .btn-primary {
-    @apply btn bg-brand-600 text-white shadow-glow hover:-translate-y-0.5 hover:bg-brand-700 hover:shadow-lift;
+    @apply btn bg-ink text-[#F6F5F1] shadow-soft hover:-translate-y-0.5 hover:bg-brand-700 hover:shadow-lift;
   }
 
   .btn-secondary {
-    @apply btn bg-white text-ink shadow-soft ring-1 ring-inset ring-ink/[0.08] hover:-translate-y-0.5 hover:bg-brand-50/80;
+    @apply btn bg-white/80 text-ink shadow-soft ring-1 ring-inset ring-ink/[0.08] hover:-translate-y-0.5 hover:bg-white;
   }
 
   .btn-ghost {
@@ -127,7 +126,7 @@ body {
 
   .skeleton::after {
     content: "";
-    @apply absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/60 to-transparent;
+    @apply absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/70 to-transparent;
   }
 
   .reveal {
@@ -148,13 +147,12 @@ body {
   }
 }
 
-/* Thin, unobtrusive scrollbars for data regions. */
 .scroll-slim::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 .scroll-slim::-webkit-scrollbar-thumb {
-  background: rgba(7, 28, 51, 0.14);
+  background: rgba(24, 26, 27, 0.16);
   border-radius: 99px;
 }
 .scroll-slim::-webkit-scrollbar-track {
@@ -165,7 +163,6 @@ body {
   html {
     scroll-behavior: auto;
   }
-
   *,
   *::before,
   *::after {
@@ -173,7 +170,6 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-
   .reveal {
     opacity: 1 !important;
     transform: none !important;

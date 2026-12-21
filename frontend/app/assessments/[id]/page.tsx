@@ -113,7 +113,7 @@ export default function AssessmentPage() {
 
       {error && (
         <div className="mb-5">
-          <Alert tone="danger" title="Something needs attention" role="alert">{error}</Alert>
+          <Alert tone="danger" title="Something needs attention">{error}</Alert>
         </div>
       )}
 
@@ -121,8 +121,8 @@ export default function AssessmentPage() {
         <div className="relative z-10">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-300">Saved assessment report</p>
-              <h1 className="mt-3 text-3xl font-extrabold tracking-[-0.045em] sm:text-4xl">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#D89B63]">Saved assessment report</p>
+              <h1 className="mt-3 font-display text-4xl tracking-[-0.04em] sm:text-5xl">
                 {record.room?.room_name ?? "Room assessment"}
               </h1>
               <p className="mt-2 text-xs text-white/60">
@@ -188,7 +188,7 @@ export default function AssessmentPage() {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="section-title">Agent explanations</p>
-            <h2 className="mt-2 text-2xl font-extrabold tracking-[-0.035em] text-ink sm:text-3xl">
+            <h2 className="mt-2 font-display text-3xl tracking-[-0.03em] text-ink sm:text-4xl">
               Four lenses on the same saved result.
             </h2>
           </div>
@@ -211,7 +211,7 @@ export default function AssessmentPage() {
 
         <Card className="p-6">
           <div className="mb-5 flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent-50 text-accent-600">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-copper-50 text-copper-600">
               <Icon name="question" size={19} />
             </span>
             <div>
@@ -236,7 +236,7 @@ export default function AssessmentPage() {
                   <li className="text-muted">None reported.</li>
                 ) : (
                   record.calculation.omissions.map((item, index) => (
-                    <li key={index} className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent-400" />{item}</li>
+                    <li key={index} className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-copper-400" />{item}</li>
                   ))
                 )}
               </ul>

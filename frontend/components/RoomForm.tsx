@@ -186,7 +186,7 @@ export function RoomForm({ projectId, options }: Props) {
 
       <Card>
         <div className="mb-5 flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-cyan-500/10 text-cyan-600">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
             <Icon name="grid" size={19} />
           </span>
           <div>
@@ -213,7 +213,7 @@ export function RoomForm({ projectId, options }: Props) {
 
       <Card>
         <div className="mb-5 flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent-50 text-accent-600">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-copper-50 text-copper-600">
             <Icon name="shield" size={19} />
           </span>
           <div>
@@ -229,7 +229,7 @@ export function RoomForm({ projectId, options }: Props) {
           {field("glazing_type", "Glazing type", { options: options.glazing_types, required: true })}
           {field("shading_type", "Shading type", { options: options.shading_types, required: true })}
         </div>
-        <p className="mt-5 rounded-2xl bg-accent-50/70 p-3 text-[11px] leading-relaxed text-accent-600">
+        <p className="mt-5 rounded-2xl bg-copper-50/70 p-3 text-[11px] leading-relaxed text-copper-600">
           U-values, SHGC and shading factors are demonstration assumptions pending engineering review.
           They are never presented as code-compliant design values.
         </p>
@@ -255,7 +255,7 @@ export function RoomForm({ projectId, options }: Props) {
       <Card>
         <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-cyan-500/10 text-cyan-600">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
               <Icon name="thermometer" size={19} />
             </span>
             <div>
@@ -306,7 +306,7 @@ export function RoomForm({ projectId, options }: Props) {
         <Alert
           tone={validation.valid ? "success" : "danger"}
           title={validation.valid ? "Inputs passed validation" : "Validation found problems"}
-          role={validation.valid ? "status" : "alert"}
+
         >
           {validation.valid ? (
             <span>
@@ -326,7 +326,7 @@ export function RoomForm({ projectId, options }: Props) {
       )}
 
       {errors.length > 0 && (
-        <Alert tone="danger" title="The assessment could not be completed" role="alert">
+        <Alert tone="danger" title="The assessment could not be completed">
           <ul className="list-disc space-y-1 pl-4">
             {errors.map((message, index) => (
               <li key={index}>{message}</li>

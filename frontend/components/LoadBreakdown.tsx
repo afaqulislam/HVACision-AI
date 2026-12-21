@@ -16,16 +16,16 @@ import { Icon } from "./Icons";
 import { Badge, Card, EmptyState } from "./ui";
 
 const COLORS: Record<string, string> = {
-  roof: "#2563EB",
-  walls: "#3B82F6",
-  window_solar: "#F59E0B",
-  window_conduction: "#F97316",
-  people_sensible: "#06B6D4",
-  people_latent: "#8B5CF6",
-  lighting: "#14B8A6",
-  equipment: "#6366F1",
-  ventilation_infiltration_sensible: "#0EA5E9",
-  ventilation_infiltration_latent: "#A855F7",
+  roof: "#1F5C4E",
+  walls: "#6A9E8E",
+  window_solar: "#C47A2C",
+  window_conduction: "#D89B63",
+  people_sensible: "#8FA89E",
+  people_latent: "#A89C8A",
+  lighting: "#7E9C8D",
+  equipment: "#5F6F67",
+  ventilation_infiltration_sensible: "#9CAF9A",
+  ventilation_infiltration_latent: "#B8A999",
 };
 
 export function LoadBreakdown({ items, totalW }: { items: BreakdownItem[]; totalW: number }) {
@@ -39,7 +39,7 @@ export function LoadBreakdown({ items, totalW }: { items: BreakdownItem[]; total
     <Card>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-500/10 text-cyan-600">
+          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
             <Icon name="chart" size={19} />
           </span>
           <div>
@@ -64,10 +64,10 @@ export function LoadBreakdown({ items, totalW }: { items: BreakdownItem[]; total
           >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} layout="vertical" margin={{ left: 0, right: 24, top: 4, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 6" horizontal={false} stroke="#E4EAF2" />
+                <CartesianGrid strokeDasharray="3 6" horizontal={false} stroke="#E6E4DE" />
                 <XAxis
                   type="number"
-                  tick={{ fontSize: 10, fill: "#64748B" }}
+                  tick={{ fontSize: 10, fill: "#6F7876" }}
                   tickFormatter={(value) => `${Math.round(value)}`}
                   axisLine={false}
                   tickLine={false}
@@ -76,7 +76,7 @@ export function LoadBreakdown({ items, totalW }: { items: BreakdownItem[]; total
                   type="category"
                   dataKey="name"
                   width={112}
-                  tick={{ fontSize: 10, fill: "#243B53" }}
+                  tick={{ fontSize: 10, fill: "#3F474A" }}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -84,14 +84,14 @@ export function LoadBreakdown({ items, totalW }: { items: BreakdownItem[]; total
                   formatter={(value: number) => [`${fmt(value)} W`, "Heat gain"]}
                   contentStyle={{
                     borderRadius: 16,
-                    border: "1px solid #E4EAF2",
-                    boxShadow: "0 18px 45px rgba(7,28,51,0.14)",
+                    border: "1px solid #E6E4DE",
+                    boxShadow: "0 18px 45px rgba(24,26,27,0.10)",
                     fontSize: 12,
                   }}
                 />
                 <Bar dataKey="watts" radius={[0, 8, 8, 0]} barSize={16}>
                   {chartData.map((entry) => (
-                    <Cell key={entry.key} fill={COLORS[entry.key] ?? "#2563EB"} />
+                    <Cell key={entry.key} fill={COLORS[entry.key] ?? "#1F5C4E"} />
                   ))}
                 </Bar>
               </BarChart>

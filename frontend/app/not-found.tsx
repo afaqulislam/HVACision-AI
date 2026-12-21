@@ -8,7 +8,7 @@ export default function NotFound() {
       <p className="mt-2 text-sm leading-relaxed text-muted">
         The link may be old, or the project may have been deleted from your account.
       </p>
-      <ButtonLink href="/" className="mt-7" trailing="arrowRight">Return to workspace</ButtonLink>
+      <ButtonLink href="/" className="mt-7" iconRight="arrowRight">Return to workspace</ButtonLink>
     </div>
   );
 }

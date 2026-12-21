@@ -66,7 +66,7 @@ export default function ProjectPage() {
 
       {error && (
         <div className="mb-5">
-          <Alert tone="danger" title="We could not load this project" role="alert">
+          <Alert tone="danger" title="We could not load this project">
             {error}
             <button type="button" onClick={() => void load()} className="ml-2 font-bold underline underline-offset-2">Try again</button>
           </Alert>
@@ -86,7 +86,7 @@ export default function ProjectPage() {
           <section className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="section-title">Project workspace</p>
-              <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.045em] text-ink sm:text-4xl">
+              <h1 className="mt-2 font-display text-4xl tracking-[-0.03em] text-ink sm:text-5xl">
                 {project.project_name}
               </h1>
               <div className="mt-3 flex flex-wrap items-center gap-2">

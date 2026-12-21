@@ -101,7 +101,7 @@ export function AssistantChat({ assessmentId }: { assessmentId: string }) {
               <div
                 className={`max-w-[88%] rounded-2xl px-4 py-3 text-xs leading-relaxed ${
                   message.role === "user"
-                    ? "bg-brand-600 text-white"
+                    ? "bg-ink text-[#F6F5F1]"
                     : "bg-white text-ink-soft shadow-soft ring-1 ring-inset ring-ink/[0.05]"
                 }`}
               >
@@ -148,7 +148,7 @@ export function AssistantChat({ assessmentId }: { assessmentId: string }) {
           onChange={(event) => setQuestion(event.target.value)}
           disabled={busy}
         />
-        <Button type="submit" icon={busy ? undefined : "send"} disabled={busy || !question.trim()}>
+        <Button type="submit" icon={busy ? undefined : "arrowRight"} disabled={busy || !question.trim()}>
           {busy ? <Spinner className="text-white" /> : null}
           {busy ? "Thinking" : "Ask"}
         </Button>

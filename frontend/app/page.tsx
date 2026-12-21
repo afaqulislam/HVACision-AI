@@ -12,12 +12,12 @@ import {
 } from "@/components/ui";
 
 const SAMPLE_BREAKDOWN = [
-  { label: "Roof", value: 2364, pct: 74, color: "#2563EB" },
-  { label: "Walls", value: 1558, pct: 49, color: "#3B82F6" },
-  { label: "Windows", value: 1790, pct: 56, color: "#F59E0B" },
-  { label: "People", value: 1210, pct: 38, color: "#06B6D4" },
-  { label: "Lighting", value: 720, pct: 23, color: "#14B8A6" },
-  { label: "Equipment", value: 978, pct: 31, color: "#6366F1" },
+  { label: "Roof", value: 2364, pct: 74, color: "#1F5C4E" },
+  { label: "Walls", value: 1558, pct: 49, color: "#6A9E8E" },
+  { label: "Windows", value: 1790, pct: 56, color: "#C47A2C" },
+  { label: "People", value: 1210, pct: 38, color: "#8B9A92" },
+  { label: "Lighting", value: 720, pct: 23, color: "#D8CDBF" },
+  { label: "Equipment", value: 978, pct: 31, color: "#3F474A" },
 ];
 
 export default function HomePage() {
@@ -25,18 +25,17 @@ export default function HomePage() {
   const [options, setOptions] = useState<ReferenceOptions | null>(null);
   const [aiStatus, setAiStatus] = useState<{ available: boolean; reason?: string } | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [config, setConfig] = useState<{ allow_signup: boolean } | null>(null);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [name, setName] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [projectName, setProjectName] = useState("");
   const [buildingType, setBuildingType] = useState("residential");
   const [location, setLocation] = useState("Karachi");
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
-  const [authBusy, setAuthBusy] = useState(false);
+  const [error, setError] = useState("");
 
   const loadProjects = async () => {
     const response = await api.listProjects();
@@ -44,34 +43,36 @@ export default function HomePage() {
   };
 
   useEffect(() => {
-    Promise.all([api.referenceOptions(), api.aiStatus(), api.publicConfig()])
-      .then(async ([reference, ai, cfg]) => {
+    (async () => {
+      try {
+        const [reference, ai] = await Promise.all([api.referenceOptions(), api.aiStatus()]);
         setOptions(reference);
         setAiStatus(ai);
-        setConfig({ allow_signup: cfg.allow_signup });
         try {
           const me = await api.me();
           setUser(me);
           await loadProjects();
-        } catch {
-          setUser(null);
-          setProjects([]);
+        } catch (reason) {
+          if (!(reason instanceof ApiError) || reason.status !== 401) {
+            setError(errorMessages(reason)[0]);
+          }
         }
-      })
-      .catch((reason) => setError(errorMessages(reason)[0]))
-      .finally(() => setLoading(false));
+      } catch (reason) {
+        setError(errorMessages(reason)[0]);
+      } finally {
+        setLoading(false);
+      }
+    })();
   }, []);
 
-  const authenticate = async () => {
+  const submitAuth = async () => {
     setAuthBusy(true);
     setError("");
     try {
       const result =
         authMode === "register"
-          ? await api.register({ name: displayName.trim(), email: email.trim(), password })
+          ? await api.register({ name: name.trim(), email: email.trim(), password })
           : await api.login({ email: email.trim(), password });
-      // The API client needs the Bearer token immediately; otherwise the
-      // first request after login relies only on cookies and can return 401.
       setAccessToken(result.access_token);
       setUser(result.user);
       setPassword("");
@@ -91,413 +92,295 @@ export default function HomePage() {
   };
 
   const createProject = async () => {
-    if (!name.trim()) {
-      setError("Enter a project name first.");
+    if (!user) {
+      setError("Please sign in to create and save projects.");
       return;
     }
-    setCreating(true);
-    setError("");
+    if (!projectName.trim()) return;
     try {
-      const project = await api.createProject({
-        project_name: name.trim(),
-        building_type: buildingType,
-        location: location.trim() || "Karachi",
-      });
-      setProjects((current) => [project, ...current]);
-      setName("");
+      await api.createProject({ project_name: projectName.trim(), building_type: buildingType, location: location.trim() });
+      setProjectName("");
+      setShowCreate(false);
+      await loadProjects();
     } catch (reason) {
-      if (reason instanceof ApiError && reason.status === 401) {
-        setUser(null);
-        setError("Please sign in to create and save projects.");
-      } else {
-        setError(errorMessages(reason)[0]);
-      }
-    } finally {
-      setCreating(false);
+      setError(errorMessages(reason)[0]);
     }
   };
 
   return (
     <Shell user={user} onSignOut={signOut}>
-      <section className="relative overflow-hidden rounded-5xl bg-ink px-6 py-10 text-white shadow-float sm:px-10 sm:py-14">
-        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-          <div className="absolute -left-24 -top-32 h-96 w-96 rounded-full bg-brand-500/25 blur-3xl" />
-          <div className="absolute -right-20 top-10 h-96 w-96 rounded-full bg-cyan-500/20 blur-3xl" />
-          <div className="absolute bottom-0 right-1/3 h-64 w-64 rounded-full bg-accent-500/10 blur-3xl" />
-          <div className="absolute inset-0 opacity-[0.06] [background-image:linear-gradient(rgba(255,255,255,.4)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.4)_1px,transparent_1px)] [background-size:48px_48px]" />
-        </div>
-
-        <div className="relative grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr]">
-          <Reveal>
-            <Eyebrow><span className="text-cyan-300">Preliminary cooling-load intelligence</span></Eyebrow>
-            <h1 className="mt-6 text-4xl font-extrabold leading-[1.05] tracking-[-0.055em] sm:text-5xl lg:text-[3.6rem]">
-              Know the load <span className="text-cyan-300">before</span> you choose the AC.
-            </h1>
-            <p className="mt-5 max-w-xl text-sm leading-relaxed text-white/70 sm:text-base">
-              One room in. A traceable sensible and latent load breakdown out. Every number comes from a
-              deterministic engine; AI only explains the result that was already saved.
-            </p>
-
-            <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href="#get-started" trailing="arrowRight">
-                Start an assessment
-              </ButtonLink>
-              <Link
-                href="/method"
-                className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold text-white/80 ring-1 ring-inset ring-white/20 transition-all duration-500 ease-fluid hover:-translate-y-0.5 hover:bg-white/10 hover:text-white"
-              >
-                <Icon name="layers" size={16} />
-                See the method
-              </Link>
-            </div>
-
-            <div className="mt-9 flex flex-wrap gap-2">
-              {[
-                { icon: "check" as const, label: "Deterministic numbers" },
-                { icon: "shield" as const, label: "Grounded explanations" },
-                { icon: "grid" as const, label: "SI units by default" },
-              ].map((item) => (
-                <span key={item.label} className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1.5 text-[11px] font-bold text-white/80 ring-1 ring-inset ring-white/10">
-                  <Icon name={item.icon} size={13} className="text-cyan-300" />
-                  {item.label}
-                </span>
-              ))}
-            </div>
-          </Reveal>
-
-          <Reveal delay={120}>
-            <div className="relative rounded-4xl bg-white/[0.06] p-2 ring-1 ring-inset ring-white/15 backdrop-blur-xl">
-              <div className="relative overflow-hidden rounded-[calc(2rem-0.5rem)] bg-white p-5 text-ink shadow-lift sm:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-700">Example report</p>
-                    <h2 className="mt-1 text-lg font-extrabold tracking-[-0.03em]">Karachi demonstration room</h2>
-                    <p className="mt-1 text-[11px] text-muted">6 × 4 × 3 m · 3 occupants · 4 m² glazing</p>
-                  </div>
-                  <Badge tone="brand" icon="check">Saved result</Badge>
-                </div>
-
-                <div className="mt-5 grid grid-cols-3 gap-2">
-                  {[
-                    { label: "Total load", value: "8.62", unit: "kW" },
-                    { label: "In tons", value: "2.45", unit: "TR" },
-                    { label: "Selected", value: "3.0", unit: "TR" },
-                  ].map((stat) => (
-                    <div key={stat.label} className="tile">
-                      <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">{stat.label}</p>
-                      <p className="mt-1 text-xl font-extrabold tracking-[-0.04em] text-ink sm:text-2xl">
-                        {stat.value}<span className="ml-1 text-[10px] font-bold text-muted">{stat.unit}</span>
-                      </p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-5 space-y-2.5">
-                  {SAMPLE_BREAKDOWN.map((item) => (
-                    <div key={item.label} className="flex items-center gap-3">
-                      <span className="w-20 shrink-0 text-[11px] font-semibold text-ink-soft">{item.label}</span>
-                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-canvas">
-                        <span
-                          className="block h-full rounded-full"
-                          style={{ width: `${item.pct}%`, backgroundColor: item.color }}
-                        />
-                      </span>
-                      <span className="w-14 text-right font-mono text-[10px] text-muted">{item.value} W</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
-                  <span className="text-[10px] leading-relaxed text-muted">
-                    Illustrative output only. Run your own room for saved numbers.
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-brand-700">
-                    PDF ready <Icon name="download" size={12} />
-                  </span>
-                </div>
-              </div>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      <section className="mt-16">
-        <Reveal>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="max-w-2xl">
-              <p className="section-title">Why teams trust the output</p>
-              <h2 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-ink sm:text-4xl">
-                Built for decisions you can defend.
-              </h2>
-            </div>
-            <Badge tone="neutral" icon="clock">Preliminary by design</Badge>
+      {/* ── Hero ─────────────────────────────────────────────── */}
+      <section className="grid items-end gap-10 pb-8 pt-4 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:pb-16">
+        <Reveal className="max-w-3xl">
+          <Eyebrow>Preliminary HVAC decision support</Eyebrow>
+          <h1 className="mt-7 font-display text-5xl leading-[0.95] tracking-[-0.04em] text-ink sm:text-6xl lg:text-7xl">
+            Cooling loads,
+            <span className="block italic text-brand-700">made legible.</span>
+          </h1>
+          <p className="mt-7 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
+            HVACision calculates a room&apos;s sensible, latent, and total cooling load with traceable inputs.
+            AI explains the saved result — it never touches the numbers.
+          </p>
+          <div className="mt-9 flex flex-wrap items-center gap-3">
+            <Button
+              size="lg"
+              icon="arrowRight"
+              onClick={() => {
+                const target = document.getElementById("workspace");
+                target?.scrollIntoView({ behavior: "smooth", block: "start" });
+                if (user) setShowCreate(true);
+              }}
+            >
+              {user ? "Create a project" : "Sign in to begin"}
+            </Button>
+            <ButtonLink href="/method" variant="secondary" size="lg" icon="info">
+              Method &amp; limits
+            </ButtonLink>
+          </div>
+          <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+            <span className="flex items-center gap-2"><Icon name="check" size={14} className="text-brand-600" /> SI units</span>
+            <span className="flex items-center gap-2"><Icon name="check" size={14} className="text-brand-600" /> Source-labelled inputs</span>
+            <span className="flex items-center gap-2"><Icon name="check" size={14} className="text-brand-600" /> Grounded AI</span>
           </div>
         </Reveal>
 
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
+        <Reveal delay={120} className="lg:pb-2">
+          <div className="bezel">
+            <div className="card relative overflow-hidden p-6 sm:p-8">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">Sample assessment</p>
+                  <p className="mt-2 text-sm font-semibold text-ink-soft">South-facing office · Karachi</p>
+                </div>
+                <Badge tone="accent" icon="clock">Preliminary</Badge>
+              </div>
+
+              <div className="mt-8 grid grid-cols-2 gap-6 sm:grid-cols-4">
+                <div className="col-span-2 sm:col-span-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Total cooling load</p>
+                  <div className="mt-2 flex items-baseline gap-2">
+                    <span className="font-display text-5xl tracking-[-0.04em] text-ink">8.62</span>
+                    <span className="text-sm font-bold text-muted">kW</span>
+                  </div>
+                  <p className="mt-2 text-xs text-muted">24,528 BTU/h · 2.45 TR</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Sensible</p>
+                  <p className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-ink">7.37 <span className="text-xs text-muted">kW</span></p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Latent</p>
+                  <p className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-ink">1.25 <span className="text-xs text-muted">kW</span></p>
+                </div>
+              </div>
+
+              <div className="mt-8 space-y-3">
+                {SAMPLE_BREAKDOWN.map((item) => (
+                  <div key={item.label} className="grid grid-cols-[72px_1fr_52px] items-center gap-3">
+                    <span className="text-[11px] font-medium text-muted">{item.label}</span>
+                    <div className="h-2 rounded-full bg-ink/[0.05]">
+                      <div className="h-2 rounded-full transition-all duration-700 ease-fluid" style={{ width: `${item.pct}%`, backgroundColor: item.color }} />
+                    </div>
+                    <span className="text-right text-[11px] font-semibold tabular-nums text-ink-soft">{item.value.toLocaleString()} W</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-7 flex items-center justify-between border-t border-line pt-5 text-[11px] text-muted">
+                <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-brand-600" /> Calculated, not estimated</span>
+                <span>PDF ready</span>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+      </section>
+
+      {/* ── Trust strip ──────────────────────────────────────── */}
+      <Reveal className="border-y border-line/80 py-6">
+        <div className="grid gap-4 text-sm text-ink-soft sm:grid-cols-3">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-white ring-1 ring-inset ring-ink/[0.06]"><Icon name="layers" size={15} className="text-brand-700" /></span>
+            <p><span className="font-semibold text-ink">Traceable inputs.</span> Every value carries a source label.</p>
+          </div>
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-white ring-1 ring-inset ring-ink/[0.06]"><Icon name="shield" size={15} className="text-brand-700" /></span>
+            <p><span className="font-semibold text-ink">Deterministic engine.</span> Same inputs, same numbers.</p>
+          </div>
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-white ring-1 ring-inset ring-ink/[0.06]"><Icon name="spark" size={15} className="text-brand-700" /></span>
+            <p><span className="font-semibold text-ink">Grounded AI.</span> Explanations stay inside the saved record.</p>
+          </div>
+        </div>
+      </Reveal>
+
+      {/* ── How it works ─────────────────────────────────────── */}
+      <section className="py-20 sm:py-28">
+        <Reveal>
+          <p className="section-title">How it works</p>
+          <h2 className="mt-4 max-w-2xl font-display text-4xl tracking-[-0.03em] text-ink sm:text-5xl">
+            From room data to a defensible estimate.
+          </h2>
+        </Reveal>
+        <div className="mt-12 grid gap-5 md:grid-cols-3">
           {[
-            {
-              icon: "gauge" as const,
-              title: "A deterministic core",
-              body: "Heat-balance calculations run before any model is called. The saved record is the single source of truth for every number in the report, chart, PDF and chat.",
-              tone: "bg-brand-50 text-brand-600",
-            },
-            {
-              icon: "spark" as const,
-              title: "Grounded, not generative",
-              body: "Explanations may only use values from the saved assessment. Unsupported numbers are blocked, and deterministic text takes over when AI is unavailable.",
-              tone: "bg-cyan-500/10 text-cyan-600",
-            },
-            {
-              icon: "shield" as const,
-              title: "Traceable by default",
-              body: "Each input carries one source label. Omissions are reported, assumptions stay visible, and method IDs travel with every contributor.",
-              tone: "bg-accent-50 text-accent-600",
-            },
-          ].map((item, index) => (
-            <Reveal key={item.title} delay={index * 80}>
-              <Card className="h-full">
-                <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${item.tone}`}>
-                  <Icon name={item.icon} size={20} />
-                </span>
-                <h3 className="mt-5 text-lg font-extrabold tracking-[-0.025em] text-ink">{item.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{item.body}</p>
-              </Card>
+            { n: "01", icon: "building" as const, title: "Define the room", text: "Enter geometry, envelope, occupancy and design conditions in SI units. Each input is labelled by source." },
+            { n: "02", icon: "chart" as const, title: "Run the calculation", text: "A transparent heat-balance engine computes sensible, latent and total load — then sizes capacity." },
+            { n: "03", icon: "file" as const, title: "Review and export", text: "Read grounded explanations, ask questions, and export a PDF/JSON record for your project file." },
+          ].map((step, i) => (
+            <Reveal key={step.n} delay={i * 100}>
+              <div className="bezel h-full">
+                <div className="card h-full">
+                  <div className="flex items-center justify-between">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-600/10">
+                      <Icon name={step.icon} size={20} />
+                    </span>
+                    <span className="font-display text-2xl text-ink/15">{step.n}</span>
+                  </div>
+                  <h3 className="mt-8 text-lg font-extrabold tracking-[-0.02em] text-ink">{step.title}</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-muted">{step.text}</p>
+                </div>
+              </div>
             </Reveal>
           ))}
         </div>
       </section>
 
-      <section className="mt-16">
+      {/* ── Workspace ────────────────────────────────────────── */}
+      <section id="workspace" className="scroll-mt-28 pb-10">
         <Reveal>
-          <Card tone="dark" className="p-8 sm:p-10">
-            <div className="relative z-10 grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-              <div>
-                <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-300">The workflow</p>
-                <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.04em]">From input to defensible report.</h2>
-                <p className="mt-3 text-sm leading-relaxed text-white/65">
-                  No area-only sizing. No silent defaults. No numbers invented by a language model.
-                </p>
-                <ButtonLink href="/method" variant="secondary" size="sm" icon="arrowUpRight" className="mt-6">
-                  Read the method
-                </ButtonLink>
-              </div>
-              <ol className="grid gap-3 sm:grid-cols-2">
-                {[
-                  { n: "01", title: "Define the room", text: "Geometry, envelope, internal gains and labelled design conditions." },
-                  { n: "02", title: "Validate inputs", text: "Required fields and ranges are checked before any calculation runs." },
-                  { n: "03", title: "Save the result", text: "Sensible and latent loads, conversions, capacity range and method IDs." },
-                  { n: "04", title: "Explain & export", text: "Grounded Q&A, ranked measures and a seven-section PDF from one record." },
-                ].map((step) => (
-                  <li key={step.n} className="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-inset ring-white/10">
-                    <span className="font-mono text-[11px] font-bold text-cyan-300">{step.n}</span>
-                    <p className="mt-2 text-sm font-bold">{step.title}</p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-white/60">{step.text}</p>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </Card>
-        </Reveal>
-      </section>
-
-      <section id="get-started" className="mt-16 scroll-mt-28">
-        <Reveal>
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-col gap-5 border-t border-line/80 pt-16 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="section-title">Your workspace</p>
-              <h2 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-ink sm:text-4xl">
-                {user ? "Welcome back." : "Create your first project."}
+              <p className="section-title">Workspace</p>
+              <h2 className="mt-4 font-display text-4xl tracking-[-0.03em] text-ink sm:text-5xl">
+                {user ? "Your projects." : "Start with a project."}
               </h2>
-              <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-                Projects are private to your account. Each one keeps its saved assessments, sources and reports together.
+              <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted">
+                {user ? `Signed in as ${user.email}.` : "Sign in to save projects, run assessments, and export reports."}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Badge tone={aiStatus?.available ? "success" : "warning"} icon={aiStatus?.available ? "spark" : "shield"}>
-                {aiStatus?.available ? "AI explanations on" : "Deterministic fallback"}
-              </Badge>
-              <Badge tone="brand" icon="wind">SI units</Badge>
-            </div>
+            {user && (
+              <Button icon={showCreate ? "close" : "plus"} variant={showCreate ? "secondary" : "primary"} onClick={() => setShowCreate((v) => !v)}>
+                {showCreate ? "Cancel" : "New project"}
+              </Button>
+            )}
           </div>
         </Reveal>
 
-        {error && <div className="mb-5"><Alert tone="danger" title="Something needs attention" role="alert">{error}</Alert></div>}
+        {error && <div className="mt-6"><Alert tone="danger" title="Something needs attention">{error}</Alert></div>}
 
         {!user ? (
-          <div className="grid items-stretch gap-5 lg:grid-cols-[0.9fr_1.1fr]">
-            <Card className="p-6 sm:p-8">
-              <h3 className="text-xl font-extrabold tracking-[-0.03em] text-ink">
-                {authMode === "login" ? "Sign in to HVACision" : "Create your account"}
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-muted">
-                Your projects stay private, with a saved audit trail for every action.
-              </p>
-
-              <form
-                className="mt-6 space-y-4"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void authenticate();
-                }}
-              >
-                {authMode === "register" && (
+          <Reveal className="mt-8">
+            <div className="bezel max-w-xl">
+              <Card className="p-7 sm:p-8">
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">{authMode === "login" ? "Welcome back" : "Create account"}</p>
+                <h3 className="mt-3 font-display text-3xl tracking-[-0.02em] text-ink">
+                  {authMode === "login" ? "Sign in to HVACision" : "Create your account"}
+                </h3>
+                <div className="mt-7 space-y-4">
+                  {authMode === "register" && (
+                    <div>
+                      <label htmlFor="name" className="label">Full name</label>
+                      <input id="name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+                    </div>
+                  )}
                   <div>
-                    <label className="label" htmlFor="auth-name">Full name</label>
-                    <input id="auth-name" className="input" autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} required />
+                    <label htmlFor="email" className="label">Email</label>
+                    <input id="email" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
                   </div>
-                )}
-                <div>
-                  <label className="label" htmlFor="auth-email">Email address</label>
-                  <input id="auth-email" className="input" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+                  <div>
+                    <label htmlFor="password" className="label">Password</label>
+                    <input id="password" type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={authMode === "login" ? "current-password" : "new-password"} />
+                    {authMode === "register" && <p className="mt-2 text-[11px] text-muted">Minimum 10 characters.</p>}
+                  </div>
+                  <Button className="w-full" onClick={submitAuth} disabled={authBusy} icon={authBusy ? undefined : "arrowRight"}>
+                    {authBusy ? <Spinner className="text-white" /> : null}
+                    {authBusy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create account"}
+                  </Button>
+                  <button
+                    type="button"
+                    className="w-full text-center text-sm font-semibold text-muted transition-colors hover:text-ink"
+                    onClick={() => { setAuthMode(authMode === "login" ? "register" : "login"); setError(""); }}
+                  >
+                    {authMode === "login" ? "Need an account? Register" : "Already have an account? Sign in"}
+                  </button>
                 </div>
-                <div>
-                  <label className="label" htmlFor="auth-password">Password</label>
-                  <input id="auth-password" className="input" type="password" autoComplete={authMode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} required minLength={authMode === "register" ? 10 : undefined} />
-                  {authMode === "register" && <p className="mt-2 text-[11px] text-muted">At least 10 characters.</p>}
-                </div>
-                <Button type="submit" className="w-full" icon={authMode === "login" ? "lock" : "plus"} disabled={authBusy}>
-                  {authBusy ? <Spinner className="text-white" /> : null}
-                  {authBusy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create account"}
-                </Button>
-              </form>
-
-              {config?.allow_signup && (
-                <button
-                  type="button"
-                  className="mt-5 w-full text-center text-xs font-bold text-brand-700 hover:underline"
-                  onClick={() => {
-                    setAuthMode(authMode === "login" ? "register" : "login");
-                    setError("");
-                  }}
-                >
-                  {authMode === "login" ? "Need an account? Register" : "Already have an account? Sign in"}
-                </button>
-              )}
-            </Card>
-
-            <Card tone="dark" className="p-7 sm:p-9">
-              <div className="relative z-10 flex h-full flex-col justify-between gap-10">
-                <div>
-                  <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-300">What you get</p>
-                  <h3 className="mt-3 max-w-md text-2xl font-extrabold tracking-[-0.04em] sm:text-3xl">
-                    A report that shows its work.
-                  </h3>
-                </div>
-                <ul className="space-y-4">
-                  {[
-                    "A component-by-component load breakdown with method IDs",
-                    "Capacity guidance tied to the calculated load",
-                    "Grounded explanations you can question",
-                    "A PDF and JSON export from the same saved record",
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-3 text-sm text-white/80">
-                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-300/15 text-cyan-300">
-                        <Icon name="check" size={13} />
-                      </span>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-[11px] leading-relaxed text-white/50">
-                  Preliminary decision support only. Mechanical engineer sign-off is required before design use.
-                </p>
-              </div>
-            </Card>
-          </div>
+              </Card>
+            </div>
+          </Reveal>
         ) : (
-          <div className="grid gap-5 lg:grid-cols-[360px_1fr]">
-            <Card className="h-fit p-6">
-              <div className="mb-5 flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
-                  <Icon name="plus" size={19} />
-                </span>
-                <div>
-                  <h3 className="text-base font-extrabold text-ink">New project</h3>
-                  <p className="text-[11px] text-muted">Start a fresh assessment set.</p>
+          <>
+            {showCreate && (
+              <Reveal className="mt-8">
+                <div className="bezel max-w-3xl">
+                  <Card className="p-7">
+                    <h3 className="text-lg font-extrabold tracking-[-0.02em] text-ink">New project</h3>
+                    <p className="mt-1 text-sm text-muted">A project groups room assessments for one building.</p>
+                    <div className="mt-6 grid gap-4 sm:grid-cols-3">
+                      <div className="sm:col-span-3">
+                        <label htmlFor="project_name" className="label">Project name</label>
+                        <input id="project_name" className="input" placeholder="e.g. Clifton Office – 2nd Floor" value={projectName} onChange={(e) => setProjectName(e.target.value)} />
+                      </div>
+                      <div>
+                        <label htmlFor="building_type" className="label">Building type</label>
+                        <select id="building_type" className="input" value={buildingType} onChange={(e) => setBuildingType(e.target.value)}>
+                          {(options?.building_types ?? [{ value: "residential", label: "Residential" }]).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                        </select>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label htmlFor="location" className="label">Location</label>
+                        <input id="location" className="input" value={location} onChange={(e) => setLocation(e.target.value)} />
+                      </div>
+                    </div>
+                    <div className="mt-6 flex flex-wrap gap-3">
+                      <Button onClick={createProject} icon="check">Create project</Button>
+                      <Button variant="ghost" onClick={() => setShowCreate(false)}>Cancel</Button>
+                    </div>
+                  </Card>
                 </div>
-              </div>
-              <form
-                className="space-y-4"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void createProject();
-                }}
-              >
-                <div>
-                  <label className="label" htmlFor="project-name">Project name *</label>
-                  <input id="project-name" className="input" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Karachi demonstration" required />
-                </div>
-                <div>
-                  <label className="label" htmlFor="building-type">Building type</label>
-                  <select id="building-type" className="input" value={buildingType} onChange={(event) => setBuildingType(event.target.value)}>
-                    {(options?.building_types ?? [{ value: "residential", label: "Residential" }]).map((item) => (
-                      <option key={item.value} value={item.value}>{item.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="label" htmlFor="location">City / location</label>
-                  <input id="location" className="input" value={location} onChange={(event) => setLocation(event.target.value)} />
-                </div>
-                <Button type="submit" className="w-full" icon={creating ? undefined : "plus"} disabled={creating}>
-                  {creating ? <Spinner className="text-white" /> : null}
-                  {creating ? "Creating…" : "Create project"}
-                </Button>
-              </form>
-              <p className="mt-4 text-[11px] leading-relaxed text-muted">
-                Numbers are deterministic. AI only explains the saved result.
-              </p>
-            </Card>
+              </Reveal>
+            )}
 
-            <Card className="p-6">
-              <div className="mb-5 flex items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-extrabold text-ink">Your projects</h3>
-                  <p className="text-[11px] text-muted">Open a project to run or revisit assessments.</p>
-                </div>
-                <Badge tone="neutral">{projects.length} saved</Badge>
-              </div>
-
+            <div className="mt-8">
               {loading ? (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-28" />)}
-                </div>
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-44 rounded-4xl" />)}</div>
               ) : projects.length === 0 ? (
-                <EmptyState
-                  icon="building"
-                  title="No projects yet"
-                  description="Create a project, add a room, then run your first assessment."
-                />
+                <EmptyState icon="building" title="No projects yet" description="Create a project to run your first traceable cooling-load assessment." action={<Button icon="plus" onClick={() => setShowCreate(true)}>Create a project</Button>} />
               ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {projects.map((project) => (
-                    <Link
-                      key={project.id}
-                      href={`/projects/${project.id}`}
-                      className="group rounded-2xl bg-canvas/70 p-4 ring-1 ring-inset ring-ink/[0.05] transition-all duration-500 ease-fluid hover:-translate-y-1 hover:bg-brand-50/70 hover:shadow-soft"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <h4 className="text-sm font-extrabold tracking-[-0.01em] text-ink transition-colors group-hover:text-brand-700">
-                          {project.project_name}
-                        </h4>
-                        <Badge tone="brand">{project.assessment_count ?? 0} runs</Badge>
-                      </div>
-                      <p className="mt-2 text-xs capitalize text-muted">
-                        {project.location} · {project.building_type.replaceAll("_", " ")}
-                      </p>
-                      <div className="mt-4 flex items-center justify-between">
-                        <span className="text-[10px] text-muted">Created {fmtDate(project.created_at)}</span>
-                        <Icon name="arrowUpRight" size={15} className="text-brand-600 transition-transform duration-500 ease-spring group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                      </div>
-                    </Link>
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {projects.map((project, i) => (
+                    <Reveal key={project.id} delay={i * 70}>
+                      <Link href={`/projects/${project.id}`} className="bezel group block h-full">
+                        <article className="card flex h-full flex-col transition-all duration-500 ease-fluid group-hover:-translate-y-1 group-hover:shadow-float">
+                          <div className="flex items-start justify-between gap-4">
+                            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-600/10">
+                              <Icon name="building" size={20} />
+                            </span>
+                            <Badge tone="neutral">{project.assessment_count ?? 0} saved</Badge>
+                          </div>
+                          <h3 className="mt-8 text-lg font-extrabold tracking-[-0.02em] text-ink transition-colors group-hover:text-brand-700">{project.project_name}</h3>
+                          <p className="mt-1 text-sm text-muted">{project.location} · {project.building_type.replaceAll("_", " ")}</p>
+                          <div className="mt-auto flex items-center justify-between gap-3 pt-8 text-[11px] font-medium text-muted">
+                            <span>{fmtDate(project.created_at)}</span>
+                            <span className="flex items-center gap-1 font-bold text-brand-700">Open <Icon name="arrowRight" size={13} className="transition-transform duration-500 ease-fluid group-hover:translate-x-1" /></span>
+                          </div>
+                        </article>
+                      </Link>
+                    </Reveal>
                   ))}
                 </div>
               )}
-            </Card>
-          </div>
+            </div>
+          </>
         )}
       </section>
+
+      <Reveal className="mt-10">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-3xl bg-white/60 px-5 py-4 text-[11px] text-muted ring-1 ring-inset ring-ink/[0.05]">
+          <span className="font-bold text-ink-soft">System</span>
+          <span className="flex items-center gap-2"><span className={aiStatus?.available ? "h-1.5 w-1.5 rounded-full bg-brand-600" : "h-1.5 w-1.5 rounded-full bg-copper-500"} /> AI explanations: {aiStatus?.available ? "available" : "deterministic fallback"}</span>
+          <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-ink/30" /> Governance: pending engineer sign-off</span>
+        </div>
+      </Reveal>
     </Shell>
   );
 }

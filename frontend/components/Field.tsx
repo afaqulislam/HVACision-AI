@@ -37,7 +37,7 @@ export function Field({
   return (
     <div className="min-w-0">
       <label className="label" htmlFor={fieldId}>
-        {label} {required && <span className="text-accent-500">*</span>}
+        {label} {required && <span className="text-copper-500">*</span>}
       </label>
 
       <div className="relative">

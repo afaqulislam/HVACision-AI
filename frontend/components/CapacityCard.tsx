@@ -8,7 +8,7 @@ export function CapacityCard({ capacity }: { capacity: Capacity }) {
     return (
       <Card>
         <div className="mb-4 flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent-50 text-accent-600">
+          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-copper-50 text-copper-600">
             <Icon name="gauge" size={19} />
           </span>
           <div>

@@ -23,8 +23,8 @@ export default function MethodPage() {
     <Shell user={user} onSignOut={signOut}>
       <section className="rounded-5xl bg-ink px-6 py-10 text-white shadow-float sm:px-10 sm:py-14">
         <div className="max-w-3xl">
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-300">Method &amp; limits</p>
-          <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-[-0.05em] sm:text-5xl">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#D89B63]">Method &amp; limits</p>
+          <h1 className="mt-5 font-display text-5xl leading-[0.95] tracking-[-0.04em] sm:text-6xl">
             Clarity about what the numbers mean.
           </h1>
           <p className="mt-5 text-sm leading-relaxed text-white/70 sm:text-base">
@@ -78,7 +78,7 @@ export default function MethodPage() {
 
         <Reveal delay={80}>
           <Card className="h-full p-6 sm:p-8">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-500/10 text-cyan-600">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
               <Icon name="shield" size={20} />
             </span>
             <h2 className="mt-5 text-xl font-extrabold tracking-[-0.03em] text-ink">What the engine will not do</h2>
@@ -110,7 +110,7 @@ export default function MethodPage() {
           <Card tone="dark" className="p-7 sm:p-10">
             <div className="relative z-10 grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
               <div>
-                <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-300">Capacity logic</p>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#D89B63]">Capacity logic</p>
                 <h2 className="mt-3 text-2xl font-extrabold tracking-[-0.04em] sm:text-3xl">A range first. A nominal step second.</h2>
                 <p className="mt-3 text-sm leading-relaxed text-white/65">
                   The engine converts the total load to kW and tons of refrigeration, applies a documented
@@ -126,7 +126,7 @@ export default function MethodPage() {
                   { title: "Selection", text: "3.0 TR nominal step" },
                 ].map((item) => (
                   <div key={item.title} className="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-inset ring-white/10">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-300/80">{item.title}</p>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#D89B63]/80">{item.title}</p>
                     <p className="mt-2 text-lg font-extrabold tracking-[-0.03em]">{item.text}</p>
                   </div>
                 ))}
@@ -141,7 +141,7 @@ export default function MethodPage() {
           <p className="section-title">Ready to try it?</p>
           <p className="mt-2 text-sm text-muted">Start with the pre-filled example room and inspect every number.</p>
         </div>
-        <ButtonLink href="/#get-started" trailing="arrowRight">Open the workspace</ButtonLink>
+        <ButtonLink href="/#get-started" iconRight="arrowRight">Open the workspace</ButtonLink>
       </section>
 
       <p className="mt-8 text-[11px] leading-relaxed text-muted">

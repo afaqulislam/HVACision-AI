@@ -2,186 +2,174 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import type { AuthUser } from "@/lib/api";
+import { useEffect, useState, type ReactNode } from "react";
+import { Logo, Button, cn } from "./ui";
 import { Icon } from "./Icons";
-import { Badge, Button, Logo } from "./ui";
+import type { AuthUser } from "@/lib/api";
 
-function NavLink({ href, label, onClick }: { href: string; label: string; onClick?: () => void }) {
-  const pathname = usePathname();
-  const active = pathname === href || (href !== "/" && pathname.startsWith(href));
-  return (
-    <Link
-      href={href}
-      onClick={onClick}
-      aria-current={active ? "page" : undefined}
-      className={`rounded-full px-4 py-2 text-xs font-bold transition-all duration-500 ease-fluid ${
-        active ? "bg-ink text-white shadow-soft" : "text-ink-soft hover:bg-ink/[0.05] hover:text-ink"
-      }`}
-    >
-      {label}
-    </Link>
-  );
-}
+const NAV = [
+  { href: "/", label: "Workspace" },
+  { href: "/method", label: "Method" },
+];
 
 export function Shell({
   children,
   user,
   onSignOut,
-}: {
-  children: React.ReactNode;
-  user?: AuthUser | null;
-  onSignOut?: () => void;
-}) {
+}: { children: ReactNode; user?: AuthUser | null; onSignOut?: () => void }) {
+  const pathname = usePathname();
+  const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const onScroll = () => setScrolled(window.scrollY > 10);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+
   return (
-    <div className="flex min-h-[100dvh] flex-col">
+    <div className="min-h-screen">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[80] focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-sm focus:font-bold focus:text-white"
       >
         Skip to content
       </a>
 
-      <header className="fixed inset-x-0 top-0 z-40 px-4 pt-4 sm:pt-5">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 rounded-full bg-white/75 px-3 py-2 shadow-float ring-1 ring-inset ring-white/80 backdrop-blur-2xl sm:px-4">
-          <Link href="/" className="shrink-0 rounded-full" aria-label="HVACision AI home">
-            <Logo compact />
+      <header className="fixed inset-x-0 top-0 z-50 px-4 pt-4 sm:px-6">
+        <div
+          className={cn(
+            "mx-auto flex max-w-7xl items-center justify-between gap-4 rounded-full px-4 py-3 transition-all duration-500 ease-fluid sm:px-5",
+            scrolled || open
+              ? "bg-[#FCFCFA]/88 shadow-soft ring-1 ring-inset ring-ink/[0.06] backdrop-blur-2xl"
+              : "bg-transparent",
+          )}
+        >
+          <Link href="/" aria-label="HVACision AI home" className="shrink-0">
+            <Logo />
           </Link>
 
           <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
-            <NavLink href="/" label="Overview" />
-            <NavLink href="/method" label="Method" />
-          </nav>
-
-          <div className="flex items-center gap-2">
-            <Badge tone="brand" className="hidden lg:inline-flex" icon="wind">
-              SI units
-            </Badge>
-            {user ? (
-              <>
-                <span className="hidden max-w-[180px] truncate text-xs font-semibold text-muted xl:block">
-                  {user.email}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon="logout"
-                  onClick={onSignOut}
-                  aria-label="Sign out"
-                >
-                  Sign out
-                </Button>
-              </>
-            ) : (
+            {NAV.map((item) => (
               <Link
-                href="/#get-started"
-                className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-glow transition-all duration-500 ease-fluid hover:-translate-y-0.5 hover:bg-brand-700"
-              >
-                <Icon name="arrowRight" size={14} />
-                Get started
-              </Link>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setOpen((value) => !value)}
-              aria-label={open ? "Close menu" : "Open menu"}
-              aria-expanded={open}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-ink/[0.04] text-ink transition-colors duration-300 hover:bg-ink/[0.08] md:hidden"
-            >
-              <span
-                className={`absolute h-px w-4 bg-current transition-all duration-500 ease-fluid ${
-                  open ? "rotate-45" : "-translate-y-1"
-                }`}
-              />
-              <span
-                className={`absolute h-px w-4 bg-current transition-all duration-500 ease-fluid ${
-                  open ? "-rotate-45" : "translate-y-1"
-                }`}
-              />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex flex-col bg-ink/85 px-6 pb-10 pt-28 backdrop-blur-3xl md:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigation menu"
-        >
-          <nav aria-label="Mobile" className="flex flex-col gap-2">
-            {[
-              { href: "/", label: "Overview", delay: 75 },
-              { href: "/method", label: "Method", delay: 120 },
-              { href: "/#get-started", label: "Get started", delay: 165 },
-            ].map((item) => (
-              <Link
-                key={item.label}
+                key={item.href}
                 href={item.href}
-                onClick={() => setOpen(false)}
-                style={{ transitionDelay: `${item.delay}ms` }}
-                className="translate-y-12 opacity-0 animate-fade-up text-3xl font-extrabold tracking-[-0.04em] text-white"
+                aria-current={isActive(item.href) ? "page" : undefined}
+                className={cn(
+                  "rounded-full px-4 py-2 text-sm font-semibold transition-all duration-300 ease-fluid",
+                  isActive(item.href) ? "bg-ink text-[#F6F5F1]" : "text-muted hover:bg-ink/[0.04] hover:text-ink",
+                )}
               >
                 {item.label}
               </Link>
             ))}
           </nav>
-          <p className="mt-auto text-xs leading-relaxed text-white/60">
-            Preliminary decision support only. Not certified HVAC design.
-          </p>
-        </div>
-      )}
 
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-28 sm:pt-32">
+          <div className="hidden items-center gap-3 md:flex">
+            {user ? (
+              <>
+                <span className="hidden items-center gap-2 rounded-full bg-white/70 px-3 py-2 text-xs font-semibold text-ink-soft ring-1 ring-inset ring-ink/[0.06] lg:inline-flex">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+                    <Icon name="user" size={13} />
+                  </span>
+                  {user.name}
+                </span>
+                <Button variant="ghost" size="sm" icon="signOut" onClick={onSignOut}>
+                  Sign out
+                </Button>
+              </>
+            ) : (
+              <span className="text-xs font-medium tracking-[0.02em] text-muted">Preliminary decision support</span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/80 text-ink ring-1 ring-inset ring-ink/[0.08] transition-all duration-300 ease-fluid hover:bg-white md:hidden"
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+            aria-controls="mobile-nav"
+            onClick={() => setOpen((v) => !v)}
+          >
+            <Icon name={open ? "close" : "menu"} size={18} />
+          </button>
+        </div>
+
+        <div
+          id="mobile-nav"
+          className={cn(
+            "mx-auto mt-3 max-w-7xl overflow-hidden rounded-[2rem] bg-[#FCFCFA]/95 shadow-float ring-1 ring-inset ring-ink/[0.06] backdrop-blur-2xl transition-all duration-500 ease-fluid md:hidden",
+            open ? "max-h-96 opacity-100" : "pointer-events-none max-h-0 opacity-0",
+          )}
+        >
+          <nav aria-label="Mobile" className="flex flex-col gap-1 p-3">
+            {NAV.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive(item.href) ? "page" : undefined}
+                className={cn(
+                  "rounded-2xl px-4 py-3 text-sm font-semibold transition-colors",
+                  isActive(item.href) ? "bg-ink text-[#F6F5F1]" : "text-ink-soft hover:bg-ink/[0.04]",
+                )}
+              >
+                {item.label}
+              </Link>
+            ))}
+            {user && (
+              <div className="mt-2 flex items-center justify-between gap-3 border-t border-line px-2 pt-3">
+                <span className="truncate text-xs font-semibold text-muted">{user.email}</span>
+                <Button variant="ghost" size="sm" icon="signOut" onClick={onSignOut}>Sign out</Button>
+              </div>
+            )}
+          </nav>
+        </div>
+      </header>
+
+      <main id="main" className="mx-auto max-w-7xl px-4 pb-16 pt-28 sm:px-6 sm:pt-32">
         {children}
       </main>
 
-      <footer className="border-t border-line/80 bg-white/60">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="lg:col-span-2">
+      <footer className="border-t border-line/80 bg-white/40">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_0.7fr_0.7fr]">
+          <div>
             <Logo />
-            <p className="mt-4 max-w-md text-xs leading-relaxed text-muted">
-              A traceable cooling-load engine with grounded AI explanations. Built for preliminary
-              decisions, never as a substitute for a qualified mechanical engineer.
+            <p className="mt-5 max-w-sm text-sm leading-relaxed text-muted">
+              Traceable cooling-load analysis for early HVAC decisions. Every number is calculated, saved, and
+              explained — never invented.
+            </p>
+            <p className="mt-5 text-[11px] font-medium tracking-[0.02em] text-muted/80">
+              Preliminary decision support. Not a certified HVAC design.
             </p>
           </div>
           <div>
-            <p className="section-title mb-3">Product</p>
-            <ul className="space-y-2 text-xs font-medium text-muted">
-              <li><Link className="hover:text-brand-600" href="/">Overview</Link></li>
-              <li><Link className="hover:text-brand-600" href="/method">Method &amp; limits</Link></li>
-              <li><Link className="hover:text-brand-600" href="/#get-started">Get started</Link></li>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-ink-soft">Product</p>
+            <ul className="mt-4 space-y-3 text-sm text-muted">
+              <li><Link href="/" className="transition-colors hover:text-ink">Workspace</Link></li>
+              <li><Link href="/method" className="transition-colors hover:text-ink">Method &amp; limits</Link></li>
             </ul>
           </div>
           <div>
-            <p className="section-title mb-3">Trust</p>
-            <ul className="space-y-2 text-xs font-medium text-muted">
-              <li>Deterministic engineering engine</li>
-              <li>Grounded AI, no invented numbers</li>
-              <li>Private, per-account projects</li>
-              <li>SI units by default</li>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-ink-soft">Principles</p>
+            <ul className="mt-4 space-y-3 text-sm text-muted">
+              <li className="flex items-center gap-2"><Icon name="check" size={14} className="text-brand-600" /> SI units throughout</li>
+              <li className="flex items-center gap-2"><Icon name="check" size={14} className="text-brand-600" /> Sources on every input</li>
+              <li className="flex items-center gap-2"><Icon name="check" size={14} className="text-brand-600" /> Grounded AI only</li>
             </ul>
           </div>
         </div>
-        <div className="border-t border-line/70 px-4 py-5">
-          <p className="mx-auto max-w-6xl text-[11px] leading-relaxed text-muted">
-            <strong className="text-ink">Preliminary decision support only.</strong> HVACision AI uses
-            documented simplified calculations and labelled demonstration assumptions. It does not
-            replace a qualified mechanical engineer, certified HVAC design or a complete professional
-            load calculation, and makes no ASHRAE or ACCA compliance claim.
-          </p>
+        <div className="border-t border-line/80">
+          <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p>© {new Date().getFullYear()} HVACision AI. All rights reserved.</p>
+            <p>Built for engineers who need numbers they can trust.</p>
+          </div>
         </div>
       </footer>
     </div>
