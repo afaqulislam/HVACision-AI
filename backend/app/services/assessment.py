@@ -10,12 +10,14 @@ background jobs and the API returns numbers immediately.
 from __future__ import annotations
 
 import copy
+import logging
 from typing import Any
 
 from sqlalchemy import select
+
 from sqlalchemy.orm import Session
 
-from ..ai import LLMClient, answer_question, explain_role, run_validation_agent
+from ..ai import LLMClient, LLMUnavailable, answer_question, explain_role, run_validation_agent
 from ..audit import log_action
 from ..config import settings
 from ..engine import (
@@ -27,6 +29,8 @@ from ..engine import (
 )
 from ..models import AIJob, BuildingEnvelope, Calculation, Project, Recommendation, Room
 from ..queue import enqueue
+
+logger = logging.getLogger("hvacision.ai_jobs")
 
 EXPLANATION_ROLES = ("thermal", "hvac", "energy", "report")
 
@@ -226,7 +230,13 @@ def process_ai_job(db: Session, job_id: str) -> dict[str, Any]:
         AI_JOBS_TOTAL.labels("completed").inc()
     except Exception as exc:  # keep the deterministic fallback available
         job.status = "failed"
-        job.error = str(exc)[:1000]
+        # Provider/HTTP diagnostics belong in server logs, not in job status
+        # responses that the browser displays.
+        if isinstance(exc, LLMUnavailable):
+            job.error = str(exc)
+        else:
+            logger.exception("AI job %s failed", job_id)
+            job.error = "Explanation generation failed; deterministic notes are shown."
         try:
             record = get_assessment(db, job.calculation_id)
             fallback_client = _ai_client(False)

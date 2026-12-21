@@ -66,6 +66,43 @@ const REFRESH_EXEMPT = [
   "/api/auth/logout",
 ];
 
+// Binary responses (PDF/JSON exports) cannot go through a plain <a href>:
+// that navigation sends cookies only, so a cross-domain backend rejects it.
+// Fetch them with the same Bearer token as every other API call.
+async function requestBlob(path: string, retry = true): Promise<Blob> {
+  const headers = new Headers();
+  headers.set("Accept", "application/pdf");
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: "GET",
+    cache: "no-store",
+    credentials: "include",
+    headers,
+  });
+
+  if (response.status === 401 && retry && !REFRESH_EXEMPT.some((p) => path.startsWith(p))) {
+    try {
+      await refreshAccessToken();
+      return await requestBlob(path, false);
+    } catch {
+      setAccessToken(null);
+    }
+  }
+
+  if (!response.ok) {
+    const text = await response.text();
+    let detail: unknown = text;
+    try {
+      detail = text ? JSON.parse(text) : null;
+    } catch {
+      // keep raw text
+    }
+    throw new ApiError(response.status, detail, `Request failed (${response.status})`);
+  }
+  return await response.blob();
+}
+
 export class ApiError extends Error {
   status: number;
   detail: unknown;
@@ -128,6 +165,17 @@ async function request<T>(path: string, options: RequestInit = {}, retry = true)
   return detail as T;
 }
 
+// Raw provider diagnostics must never be rendered in the UI, even when an
+// older backend or a proxy returns them. They belong in server logs only.
+export const AI_UNAVAILABLE_MESSAGE =
+  "AI explanations are temporarily unavailable. The saved numbers and deterministic notes below are still valid.";
+const RAW_AI_DIAGNOSTIC = /HTTP\s*\d|attempt\s*\d|UNAVAILABLE|high demand|generativelanguage|AI provider unavailable/i;
+
+export function safePublicMessage(message?: string | null): string | undefined {
+  if (!message) return undefined;
+  return RAW_AI_DIAGNOSTIC.test(message) ? AI_UNAVAILABLE_MESSAGE : message;
+}
+
 export function errorMessages(error: unknown): string[] {
   if (error instanceof ApiError) {
     const detail = error.detail as { validation?: Validation; detail?: string } | null;
@@ -137,9 +185,11 @@ export function errorMessages(error: unknown): string[] {
         (issue) => `${issue.field}: ${issue.message}${issue.allowed_range ? ` (${issue.allowed_range})` : ""}`,
       );
     }
-    if (typeof detail?.detail === "string") return [detail.detail];
+    if (typeof detail?.detail === "string") {
+      return [safePublicMessage(detail.detail) ?? "Something went wrong. Please try again."];
+    }
   }
-  return [error instanceof Error ? error.message : "Something went wrong. Please try again."];
+  return [safePublicMessage(error instanceof Error ? error.message : null) ?? "Something went wrong. Please try again."];
 }
 
 export type AuthUser = {
@@ -205,4 +255,18 @@ export const api = {
       method: "POST",
     }),
   reportUrl: (id: string) => `${API_BASE}/api/assessments/${id}/report`,
+  downloadReport: async (id: string) => {
+    const blob = await requestBlob(`/api/assessments/${id}/report`);
+    const url = URL.createObjectURL(blob);
+    try {
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `hvacision-assessment-${id.slice(0, 8)}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  },
 };

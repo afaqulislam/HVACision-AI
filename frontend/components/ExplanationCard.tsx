@@ -1,3 +1,4 @@
+import { safePublicMessage } from "@/lib/api";
 import type { Explanation } from "@/lib/types";
 import { Icon, type IconName } from "./Icons";
 import { Badge } from "./ui";
@@ -22,6 +23,7 @@ export function ExplanationCard({ explanation }: { explanation?: Explanation }) 
   if (!explanation) return null;
   const status = STATUS[explanation.status] ?? STATUS.deterministic;
   const icon = ROLE_ICON[explanation.role] ?? "spark";
+  const message = safePublicMessage(explanation.message);
 
   return (
     <article className="flex h-full flex-col rounded-3xl bg-white/80 p-5 ring-1 ring-inset ring-ink/[0.06] backdrop-blur-xl transition-all duration-500 ease-fluid hover:-translate-y-1 hover:shadow-soft">
@@ -33,9 +35,9 @@ export function ExplanationCard({ explanation }: { explanation?: Explanation }) 
       </div>
       <h3 className="text-sm font-extrabold tracking-[-0.01em] text-ink">{explanation.agent}</h3>
       <p className="mt-2 flex-1 text-xs leading-relaxed text-ink-soft">{explanation.text}</p>
-      {explanation.message && (
+      {message && (
         <p className="mt-3 border-t border-line pt-3 text-[11px] italic leading-relaxed text-muted">
-          {explanation.message}
+          {message}
         </p>
       )}
     </article>

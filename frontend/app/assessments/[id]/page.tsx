@@ -14,7 +14,7 @@ import { api, errorMessages } from "@/lib/api";
 import { fmt, fmtDate } from "@/lib/format";
 import type { AssessmentRecord } from "@/lib/types";
 import { Icon } from "@/components/Icons";
-import { Alert, Badge, Button, ButtonLink, Card, Skeleton, Stat } from "@/components/ui";
+import { Alert, Badge, Button, Card, Skeleton, Stat } from "@/components/ui";
 
 const ROLE_ORDER = ["thermal", "hvac", "energy", "report"] as const;
 
@@ -25,6 +25,7 @@ export default function AssessmentPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -52,6 +53,18 @@ export default function AssessmentPage() {
       setError(errorMessages(reason)[0]);
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const downloadReport = async () => {
+    setDownloading(true);
+    setError("");
+    try {
+      await api.downloadReport(assessmentId);
+    } catch (reason) {
+      setError(errorMessages(reason)[0]);
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -88,7 +101,7 @@ export default function AssessmentPage() {
 
       {error && (
         <div className="mb-5">
-          <Alert tone="danger" title="The report could not be refreshed" role="alert">{error}</Alert>
+          <Alert tone="danger" title="Something needs attention" role="alert">{error}</Alert>
         </div>
       )}
 
@@ -105,16 +118,15 @@ export default function AssessmentPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <ButtonLink
-                href={api.reportUrl(record.id)}
+              <Button
                 variant="secondary"
                 size="sm"
                 icon="download"
-                target="_blank"
-                rel="noopener noreferrer"
+                onClick={() => void downloadReport()}
+                disabled={downloading}
               >
-                PDF report
-              </ButtonLink>
+                {downloading ? "Preparing PDF…" : "PDF report"}
+              </Button>
               <Button variant="ghost" size="sm" icon="refresh" onClick={() => void refreshExplanations()} disabled={refreshing}>
                 {refreshing ? "Refreshing…" : "Refresh AI notes"}
               </Button>

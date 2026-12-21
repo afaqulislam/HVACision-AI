@@ -13,6 +13,7 @@ depends on this client.
 from __future__ import annotations
 
 import json
+import logging
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -20,9 +21,29 @@ from urllib.request import Request, urlopen
 
 from ..config import Settings, settings as default_settings
 
+logger = logging.getLogger("hvacision.ai")
+
+# Only this message is allowed to leave the server. Raw HTTP status codes,
+# provider JSON and retry details are logged server-side for diagnostics.
+PUBLIC_AI_UNAVAILABLE = (
+    "AI explanations are temporarily unavailable. The saved numbers and "
+    "deterministic notes below are still valid."
+)
+
+
+def _provider_error(exc: HTTPError) -> str:
+    """Extract a short reason for server logs only, never for the client."""
+    try:
+        raw = exc.read().decode("utf-8", errors="ignore")[:1000]
+        payload = json.loads(raw)
+        message = (payload.get("error") or {}).get("message") or raw
+    except (ValueError, AttributeError):
+        message = "provider request failed"
+    return f"HTTP {exc.code}: {str(message)[:200]}"
+
 
 class LLMUnavailable(Exception):
-    """Raised when no provider is configured or the provider call fails."""
+    """Public-safe failure; detailed causes are logged, never returned."""
 
 
 class LLMClient:
@@ -35,9 +56,9 @@ class LLMClient:
 
     def status(self) -> dict[str, object]:
         if not self.settings.ai_enabled:
-            return {"available": False, "reason": "AI is disabled by configuration"}
+            return {"available": False, "reason": "AI explanations are disabled in this deployment"}
         if not self.settings.google_api_key:
-            return {"available": False, "reason": "No server-side API key configured"}
+            return {"available": False, "reason": "AI explanations are unavailable in this deployment"}
         return {
             "available": True,
             "provider": "gemini",
@@ -47,7 +68,7 @@ class LLMClient:
 
     def generate(self, system_prompt: str, user_prompt: str) -> str:
         if not self.available:
-            raise LLMUnavailable("No AI provider is configured on the server")
+            raise LLMUnavailable(PUBLIC_AI_UNAVAILABLE)
 
         key = self.settings.google_api_key or ""
         model = quote(self.settings.gemini_model, safe="")
@@ -81,11 +102,11 @@ class LLMClient:
                     for part in candidate.get("content", {}).get("parts", [])
                 ).strip()
                 if not text:
-                    raise LLMUnavailable("The AI provider returned an empty response")
+                    logger.error("AI provider returned an empty response")
+                    raise LLMUnavailable(PUBLIC_AI_UNAVAILABLE)
                 return text
             except HTTPError as exc:
-                detail = exc.read().decode("utf-8", errors="ignore")[:300]
-                errors.append(f"attempt {attempt}: HTTP {exc.code} {detail}")
+                errors.append(f"attempt {attempt}: {_provider_error(exc)}")
                 # Permanent failures must not be retried.
                 if exc.code in (400, 401, 403, 404):
                     break
@@ -96,8 +117,13 @@ class LLMClient:
                     time.sleep(min(2 ** (attempt - 1), 4))
                     continue
             except (URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
-                errors.append(f"attempt {attempt}: {exc}")
+                errors.append(f"attempt {attempt}: {type(exc).__name__}: {exc}")
                 if attempt < self.settings.ai_max_attempts:
                     time.sleep(min(2 ** (attempt - 1), 4))
                     continue
-        raise LLMUnavailable("AI provider unavailable: " + " | ".join(errors[-2:]))
+        logger.error(
+            "AI provider request failed after %d attempt(s): %s",
+            max(1, self.settings.ai_max_attempts),
+            " | ".join(errors[-2:]),
+        )
+        raise LLMUnavailable(PUBLIC_AI_UNAVAILABLE)
