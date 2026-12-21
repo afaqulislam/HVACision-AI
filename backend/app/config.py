@@ -96,6 +96,24 @@ class Settings(BaseSettings):
             url = f"{url}{'&' if '?' in url else '?'}sslmode=require"
         return url
 
+    @field_validator("trusted_hosts", mode="before")
+    @classmethod
+    def normalize_trusted_hosts(cls, value: str | None) -> str:
+        """Accept hostnames with or without a scheme.
+
+        Deployment dashboards often paste the full URL (for example
+        ``https://api.example.com``), but Starlette's TrustedHostMiddleware
+        expects bare hostnames. Normalising here prevents every request from
+        being rejected with "Invalid host header".
+        """
+        hosts: list[str] = []
+        for item in str(value or "").split(","):
+            host = item.strip().rstrip("/")
+            host = host.removeprefix("https://").removeprefix("http://")
+            if host and host not in hosts:
+                hosts.append(host)
+        return ",".join(hosts)
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
@@ -129,8 +147,14 @@ class Settings(BaseSettings):
     @property
     def effective_trusted_hosts(self) -> list[str]:
         base = self.trusted_host_list
-        if self.service_url and self.service_url not in base:
-            base.append(self.service_url)
+        if self.service_url:
+            host = (
+                self.service_url.removeprefix("https://")
+                .removeprefix("http://")
+                .split("/")[0]
+            )
+            if host and host not in base:
+                base.append(host)
         return base
 
     @property

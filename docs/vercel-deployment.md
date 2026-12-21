@@ -2,27 +2,27 @@
 
 This repository contains two deployable projects. Create **two Vercel projects from the same Git repository**.
 
-| Vercel project | Root Directory | Framework | Build command | Output |
-| --- | --- | --- | --- | --- |
-| `hvacision-web` | `frontend` | Next.js | `npm run build` | Next.js on Vercel |
-| `hvacision-api` | `backend` | Other / Python | `alembic upgrade head` (set in `backend/vercel.json`) | `api/index.py` ASGI function |
+| Vercel project | Root Directory | Framework | Entry point |
+| --- | --- | --- | --- |
+| `hvacision-web` | `frontend` | Next.js | `npm run build` |
+| `hvacision-ai-aui-backend` | `backend` | FastAPI (auto-detected) | `backend/index.py` → `app.main:app` |
 
-Do **not** upload `backend/.env` or `frontend/.env.local`. They are ignored by Git and `.vercelignore`; set every value in the Vercel dashboard.
+Do **not** upload real secrets in `backend/.env`, `backend/.env.example` or `frontend/.env.local`. They are ignored by Git and `.vercelignore`; set every value in the Vercel dashboard.
 
-## 1. Deploy the API project first
+## 1. Deploy the backend project first
 
 1. Import the repository into Vercel.
 2. Set **Root Directory** to `backend`.
-3. Framework preset: **Other**. Vercel will detect `backend/vercel.json`, `backend/api/index.py`, `backend/api/runtime.txt` and `backend/api/requirements.txt`.
+3. Framework preset: **FastAPI** (or **Other** — Vercel detects `fastapi` in `backend/requirements.txt`). Vercel reads `backend/vercel.json`, which defines a single `app` service and routes **all** paths to it. There is no separate `api` service: the FastAPI application already owns `/api/*`, and a second function rooted at `backend/api/` cannot see the `app` package and fails with `FUNCTION_INVOCATION_FAILED`.
 4. Add these environment variables (Production and Preview as appropriate):
 
 | Variable | Example value | Notes |
 | --- | --- | --- |
-| `ENVIRONMENT` | `production` | Required. Enables strict prod validation and disables docs. |
+| `ENVIRONMENT` | `production` | Enables strict prod validation and disables docs. |
 | `SECRET_KEY` | 64 random hex characters | Minimum 32 characters. Generate with `openssl rand -hex 32`. |
 | `DATABASE_URL` | `postgresql://user:pass@ep-xxx-pooler.<region>.aws.neon.tech/neondb?sslmode=require` | Use the Neon **pooled** URL. The app adds the psycopg2 driver automatically. |
-| `CORS_ORIGINS` | `https://hvacision-web.vercel.app` | Exact frontend origin, no trailing slash. Add preview origins if needed. |
-| `TRUSTED_HOSTS` | `hvacision-api.vercel.app` | API host only; no scheme. Add your custom API domain when connected. |
+| `CORS_ORIGINS` | `https://hvacision-ai-aui.vercel.app` | Exact frontend origin, https only, no trailing slash. |
+| `TRUSTED_HOSTS` | `hvacision-ai-aui-backend.vercel.app` | **Hostname only** — no `https://`, no slash. A scheme here causes every request to be rejected. `*.vercel.app` is allowed automatically on Vercel. |
 | `ALLOW_GUEST` | `false` | Required for a real multi-user deployment. |
 | `ALLOW_SIGNUP` | `true` | Set `false` for invite-only access. |
 | `COOKIE_SAMESITE` | leave unset | Production defaults to `none`, which lets httpOnly refresh cookies work across the two Vercel domains. |
@@ -35,7 +35,7 @@ Do **not** upload `backend/.env` or `frontend/.env.local`. They are ignored by G
 | `AI_JOB_MODE` | `sync` | Explicit, though production defaults to sync when `REDIS_URL` is unset. |
 | `RATE_LIMIT_PER_MINUTE` | `60` | Per-function-instance only; add Vercel WAF for real protection. |
 
-5. Deploy. The build command runs `alembic upgrade head` against `DATABASE_URL` before the function is promoted. If your Vercel plan does not execute that build command for Python projects, run it once manually from a machine that has the repository and the same `DATABASE_URL`:
+5. Run migrations once against `DATABASE_URL` (the serverless app never calls `create_all`):
 
    ```powershell
    cd backend
@@ -45,14 +45,12 @@ Do **not** upload `backend/.env` or `frontend/.env.local`. They are ignored by G
 6. Verify:
 
    ```text
-   https://hvacision-api.vercel.app/api/health
-   https://hvacision-api.vercel.app/api/readyz
-   https://hvacision-api.vercel.app/api/system/config
+   https://hvacision-ai-aui-backend.vercel.app/api/health
+   https://hvacision-ai-aui-backend.vercel.app/api/readyz
+   https://hvacision-ai-aui-backend.vercel.app/api/system/config
    ```
 
-> **Plan limit:** AI-backed assessments can issue several sequential provider calls. `backend/vercel.json` requests `maxDuration: 60`, which requires a Vercel plan that allows 60-second functions. On a 10-second Hobby function, set `AI_ENABLED=false`; deterministic explanations still work and all numbers are unchanged.
-
-> **Serverless limits:** rate-limit counters, auth lockout and `/api/metrics` are per function instance. For production-grade shared limits, use Vercel WAF plus an externally hosted worker if durable async AI jobs are required.
+> **Serverless limits:** rate-limit counters, auth lockout and `/api/metrics` are per function instance. For production-grade shared limits, use Vercel WAF plus an externally hosted worker if durable async AI jobs are required. Cold starts never write a local SQLite file, so a missing `DATABASE_URL` makes `/api/readyz` report the database as unavailable instead of crashing the function.
 
 ## 2. Deploy the frontend project
 
@@ -63,8 +61,8 @@ Do **not** upload `backend/.env` or `frontend/.env.local`. They are ignored by G
 
 | Variable | Example value |
 | --- | --- |
-| `NEXT_PUBLIC_API_URL` | `https://hvacision-api.vercel.app` |
-| `NEXT_PUBLIC_SITE_URL` | `https://hvacision-web.vercel.app` |
+| `NEXT_PUBLIC_API_URL` | `https://hvacision-ai-aui-backend.vercel.app` |
+| `NEXT_PUBLIC_SITE_URL` | `https://hvacision-ai-aui.vercel.app` |
 
 5. Deploy. Metadata, Open Graph URLs, manifest icons and the browser API client will use these values.
 
@@ -82,7 +80,7 @@ Do **not** upload `backend/.env` or `frontend/.env.local`. They are ignored by G
 
 - Add both domains in Vercel and force HTTPS.
 - Update `CORS_ORIGINS` to the exact frontend domain.
-- Update `TRUSTED_HOSTS` to the exact API domain.
+- Update `TRUSTED_HOSTS` to the exact backend **hostname** (no scheme).
 - Update `NEXT_PUBLIC_SITE_URL` to the exact frontend domain, then redeploy the frontend.
 - Keep `ALLOW_GUEST=false`, secure cookies and server-only keys.
 

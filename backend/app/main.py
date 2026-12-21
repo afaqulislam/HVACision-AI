@@ -11,7 +11,6 @@ from __future__ import annotations
 import logging
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -30,12 +29,18 @@ from .routers import assessments, auth, projects, system
 
 logger = logging.getLogger("hvacision.startup")
 
+# Vercel sets VERCEL=1 on every function invocation. Use it to avoid a SQLite
+# cold-start write and to allow Vercel hostnames without extra configuration.
+ON_VERCEL = bool(os.getenv("VERCEL"))
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Production schema changes are owned by Alembic. Calling create_all during
     # a serverless cold start would either fail fast or race the migration step.
-    if not settings.is_production:
+    # Serverless filesystems are read-only, so never create a local SQLite file
+    # there even when ENVIRONMENT was not explicitly set to "production".
+    if not settings.is_production and not ON_VERCEL:
         init_db()
     logger.warning(
         "startup environment=%s ai=%s governance=%s job_mode=%s",
@@ -69,7 +74,10 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-Requested-With", "X-Request-ID"],
 )
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_host_list)
+allowed_hosts = settings.effective_trusted_hosts
+if ON_VERCEL and "*.vercel.app" not in allowed_hosts:
+    allowed_hosts.append("*.vercel.app")
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(CSRFMiddleware)
 app.add_middleware(RateLimitMiddleware)

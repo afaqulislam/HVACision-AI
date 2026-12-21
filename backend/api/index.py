@@ -1,12 +1,18 @@
-"""Vercel serverless entry point for the FastAPI application.
+"""Legacy Vercel entry point.
 
-Vercel's Python builder imports the ASGI object named ``app`` from this file.
-All configuration still comes from environment variables; no secrets are
-bundled into the function.
+The supported entry point is now ``backend/index.py`` at the project root.
+This shim is kept for projects whose Vercel Root Directory is ``backend/api``;
+it makes the parent ``backend/`` directory importable so the ``app`` package can
+still be found. All configuration comes from environment variables.
 """
 
 from __future__ import annotations
 
-from app.main import app
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from app.main import app  # noqa: E402
 
 __all__ = ["app"]
