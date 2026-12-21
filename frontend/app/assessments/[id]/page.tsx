@@ -113,7 +113,7 @@ export default function AssessmentPage() {
 
       {error && (
         <div className="mb-5">
-          <Alert tone="danger" title="Something needs attention">{error}</Alert>
+          <Alert tone="danger" title="Could not complete that action">{error}</Alert>
         </div>
       )}
 

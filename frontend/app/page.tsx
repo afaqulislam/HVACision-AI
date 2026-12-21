@@ -266,7 +266,7 @@ export default function HomePage() {
           </div>
         </Reveal>
 
-        {error && <div className="mt-6"><Alert tone="danger" title="Something needs attention">{error}</Alert></div>}
+        {error && <div className="mt-6"><Alert tone="danger" title="Please check the details">{error}</Alert></div>}
 
         {!user ? (
           <Reveal className="mt-8">

@@ -176,6 +176,17 @@ export function safePublicMessage(message?: string | null): string | undefined {
   return RAW_AI_DIAGNOSTIC.test(message) ? AI_UNAVAILABLE_MESSAGE : message;
 }
 
+function friendlyStatusMessage(status: number): string {
+  if (status === 401) return "Your session has expired. Please sign in again.";
+  if (status === 403) return "You do not have permission to do this.";
+  if (status === 404) return "The requested item could not be found.";
+  if (status === 409) return "This action conflicts with an existing record.";
+  if (status === 422) return "Please review the highlighted fields and try again.";
+  if (status === 429) return "Too many requests. Please wait a moment and try again.";
+  if (status >= 500) return "The service is temporarily unavailable. Please try again.";
+  return "We could not complete that request. Please try again.";
+}
+
 export function errorMessages(error: unknown): string[] {
   if (error instanceof ApiError) {
     const detail = error.detail as { validation?: Validation; detail?: string } | null;
@@ -186,10 +197,22 @@ export function errorMessages(error: unknown): string[] {
       );
     }
     if (typeof detail?.detail === "string") {
-      return [safePublicMessage(detail.detail) ?? "Something went wrong. Please try again."];
+      const safe = safePublicMessage(detail.detail);
+      if (safe) return [safe];
+      const raw = detail.detail.trim();
+      if (/request failed|^\d{3}$|authentication required/i.test(raw)) return [friendlyStatusMessage(error.status)];
+      return [raw];
     }
+    return [friendlyStatusMessage(error.status)];
   }
-  return [safePublicMessage(error instanceof Error ? error.message : null) ?? "Something went wrong. Please try again."];
+  const safe = safePublicMessage(error instanceof Error ? error.message : null);
+  if (safe) return [safe];
+  if (error instanceof Error && /request failed|authentication required/i.test(error.message)) {
+    return ["We could not complete that request. Please try again."];
+  }
+  return [error instanceof Error && error.message && !/failed \(\d+\)/i.test(error.message)
+    ? error.message
+    : "We could not complete that request. Please try again."];
 }
 
 export type AuthUser = {
