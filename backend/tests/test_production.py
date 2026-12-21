@@ -6,7 +6,6 @@ import uuid
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.config import Settings
@@ -16,25 +15,23 @@ from app.models import AIJob
 from app.services import assessment as service
 
 
-def test_production_configuration_requires_secrets_and_https():
-    try:
-        Settings(
-            _env_file=None,
-            environment="production",
-            cors_origins="http://localhost:3000",
-            secret_key="x" * 40,
-        )
-    except ValidationError:
-        pass
-    else:
-        raise AssertionError("http CORS origin must be rejected in production")
+def test_production_configuration_degrades_without_crashing():
+    # Serverless cold starts must never fail at import because of configuration.
+    # Insecure CORS origins are ignored and a missing key becomes ephemeral.
+    http_only = Settings(
+        _env_file=None,
+        environment="production",
+        cors_origins="http://localhost:3000",
+        secret_key="x" * 40,
+    )
+    assert http_only.cors_origin_list == []
 
-    try:
-        Settings(_env_file=None, environment="production", cors_origins="https://app.example.com")
-    except ValidationError:
-        pass
-    else:
-        raise AssertionError("missing SECRET_KEY must be rejected in production")
+    no_secret = Settings(
+        _env_file=None,
+        environment="production",
+        cors_origins="https://app.example.com",
+    )
+    assert no_secret.secret_key and len(no_secret.secret_key) >= 32
 
     valid = Settings(
         _env_file=None,

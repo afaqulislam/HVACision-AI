@@ -6,12 +6,15 @@ browser never sees an API key or signing key.
 
 from __future__ import annotations
 
+import logging
+import secrets
 from pathlib import Path
 from typing import Literal
 
 from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+logger = logging.getLogger("hvacision.config")
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DB = f"sqlite:///{BASE_DIR / 'hvacision.db'}"
 
@@ -168,15 +171,31 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def production_requirements(self) -> "Settings":
         if self.is_production:
+            # A missing secret must not take down the whole function at import.
+            # Fall back to an ephemeral key and warn loudly: public/read-only
+            # endpoints stay up, but sessions will not survive a cold start
+            # until SECRET_KEY is configured in the deployment environment.
             if not self.secret_key or len(self.secret_key) < 32:
-                raise ValueError("SECRET_KEY of at least 32 characters is required in production")
-            if not all(origin.startswith("https://") for origin in self.cors_origin_list):
-                raise ValueError("All CORS_ORIGINS must use https in production")
+                self.secret_key = secrets.token_urlsafe(48)
+                logger.error(
+                    "SECRET_KEY is missing or too short in production; "
+                    "using an ephemeral key. Set SECRET_KEY (32+ chars) in the "
+                    "deployment environment for working authentication."
+                )
+            secure_origins = [o for o in self.cors_origin_list if o.startswith("https://")]
+            if len(secure_origins) != len(self.cors_origin_list):
+                self.cors_origins = ",".join(secure_origins)
+                logger.error(
+                    "CORS_ORIGINS contained non-https origins in production; "
+                    "they were ignored. Set exact https frontend origins."
+                )
             self.docs_enabled = False
             self.https_only = True
             self.ai_job_mode = "redis" if self.redis_url else "sync"
         if self.ai_job_mode == "redis" and not self.redis_url:
-            raise ValueError("REDIS_URL is required when AI_JOB_MODE=redis")
+            # Same reasoning: never crash on import because of configuration.
+            logger.error("REDIS_URL is missing while AI_JOB_MODE=redis; using sync jobs")
+            self.ai_job_mode = "sync"
         return self
 
 
