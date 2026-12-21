@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
-import { api, type AuthUser } from "@/lib/api";
+import { api, setAccessToken, type AuthUser } from "@/lib/api";
 import { Icon } from "@/components/Icons";
 import { Alert, Badge, ButtonLink, Card, Reveal } from "@/components/ui";
 
@@ -15,6 +15,7 @@ export default function MethodPage() {
 
   const signOut = async () => {
     await api.logout().catch(() => undefined);
+    setAccessToken(null);
     setUser(null);
   };
 

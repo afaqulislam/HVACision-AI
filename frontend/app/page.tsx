@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Shell } from "@/components/Shell";
-import { api, ApiError, errorMessages, type AuthUser } from "@/lib/api";
+import { api, ApiError, errorMessages, setAccessToken, type AuthUser } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
 import type { Project, ReferenceOptions } from "@/lib/types";
 import { Icon } from "@/components/Icons";
@@ -70,6 +70,9 @@ export default function HomePage() {
         authMode === "register"
           ? await api.register({ name: displayName.trim(), email: email.trim(), password })
           : await api.login({ email: email.trim(), password });
+      // The API client needs the Bearer token immediately; otherwise the
+      // first request after login relies only on cookies and can return 401.
+      setAccessToken(result.access_token);
       setUser(result.user);
       setPassword("");
       await loadProjects();
@@ -82,6 +85,7 @@ export default function HomePage() {
 
   const signOut = async () => {
     await api.logout().catch(() => undefined);
+    setAccessToken(null);
     setUser(null);
     setProjects([]);
   };

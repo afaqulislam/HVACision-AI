@@ -13,10 +13,58 @@ const configuredApi = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
 export const API_BASE =
   configuredApi ?? (process.env.NODE_ENV === "production" ? "" : "http://localhost:8000");
 
+const TOKEN_KEY = "hv_access_token";
+
+// Keep the access token for the lifetime of the browser tab. The httpOnly
+// refresh cookie remains the source of truth; this only avoids losing the
+// session between client-side navigations and page reloads.
 let accessToken: string | null = null;
+if (typeof window !== "undefined") {
+  try {
+    accessToken = window.sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    accessToken = null;
+  }
+}
+
 export function setAccessToken(token: string | null) {
   accessToken = token;
+  if (typeof window !== "undefined") {
+    try {
+      if (token) window.sessionStorage.setItem(TOKEN_KEY, token);
+      else window.sessionStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // Storage can be disabled; in-memory auth still works.
+    }
+  }
 }
+
+// Avoid a refresh storm when several requests fail at the same time.
+let refreshInFlight: Promise<TokenResponse> | null = null;
+function refreshAccessToken(): Promise<TokenResponse> {
+  if (!refreshInFlight) {
+    refreshInFlight = request<TokenResponse>(
+      "/api/auth/refresh",
+      { method: "POST", body: JSON.stringify({}) },
+      false,
+    )
+      .then((tokens) => {
+        setAccessToken(tokens.access_token);
+        return tokens;
+      })
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+
+const REFRESH_EXEMPT = [
+  "/api/auth/login",
+  "/api/auth/register",
+  "/api/auth/refresh",
+  "/api/auth/logout",
+];
 
 export class ApiError extends Error {
   status: number;
@@ -49,11 +97,12 @@ async function request<T>(path: string, options: RequestInit = {}, retry = true)
     headers,
   });
 
-  // One transparent refresh attempt for expired access tokens.
-  if (response.status === 401 && retry && !path.startsWith("/api/auth/")) {
+  // One transparent refresh attempt for expired access tokens. Only the
+  // credential endpoints themselves are exempt; /api/auth/me must be allowed
+  // to refresh, otherwise every page reload logs the user out.
+  if (response.status === 401 && retry && !REFRESH_EXEMPT.some((p) => path.startsWith(p))) {
     try {
-      const refreshed = await request<TokenResponse>("/api/auth/refresh", { method: "POST", body: JSON.stringify({}) }, false);
-      setAccessToken(refreshed.access_token);
+      await refreshAccessToken();
       return request<T>(path, options, false);
     } catch {
       setAccessToken(null);
