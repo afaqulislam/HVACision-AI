@@ -12,12 +12,12 @@ import {
 } from "@/components/ui";
 
 const SAMPLE_BREAKDOWN = [
-  { label: "Roof", value: 2364, pct: 74, color: "#1F5C4E" },
-  { label: "Walls", value: 1558, pct: 49, color: "#6A9E8E" },
-  { label: "Windows", value: 1790, pct: 56, color: "#C47A2C" },
-  { label: "People", value: 1210, pct: 38, color: "#8B9A92" },
-  { label: "Lighting", value: 720, pct: 23, color: "#D8CDBF" },
-  { label: "Equipment", value: 978, pct: 31, color: "#3F474A" },
+  { label: "Roof", value: 3141, pct: 86, color: "#1F5C4E" },
+  { label: "Walls", value: 2070, pct: 56, color: "#6A9E8E" },
+  { label: "Windows", value: 2387, pct: 65, color: "#C47A2C" },
+  { label: "People", value: 225, pct: 6, color: "#8B9A92" },
+  { label: "Lighting", value: 120, pct: 3, color: "#D8CDBF" },
+  { label: "Equipment", value: 200, pct: 5, color: "#3F474A" },
 ];
 
 export default function HomePage() {
@@ -162,15 +162,15 @@ export default function HomePage() {
                     <span className="font-display text-5xl tracking-[-0.04em] text-ink">8.62</span>
                     <span className="text-sm font-bold text-muted">kW</span>
                   </div>
-                  <p className="mt-2 text-xs text-muted">24,528 BTU/h · 2.45 TR</p>
+                  <p className="mt-2 text-xs text-muted">29,410 BTU/h · 2.45 TR</p>
                 </div>
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Sensible</p>
-                  <p className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-ink">7.37 <span className="text-xs text-muted">kW</span></p>
+                  <p className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-ink">8.46 <span className="text-xs text-muted">kW</span></p>
                 </div>
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Latent</p>
-                  <p className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-ink">1.25 <span className="text-xs text-muted">kW</span></p>
+                  <p className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-ink">0.17 <span className="text-xs text-muted">kW</span></p>
                 </div>
               </div>
 
