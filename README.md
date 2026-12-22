@@ -1,46 +1,192 @@
-# HVACision AI
+<p align="center">
+  <img src="frontend/app/icon.svg" alt="HVACision AI" width="96" />
+</p>
 
-Explainable, AI-assisted **preliminary** HVAC decision-support web application for a single room.
+<h1 align="center">HVACision AI</h1>
 
-HVACision AI combines a deterministic Python engineering engine with optional, grounded AI assistance. The engine calculates cooling load and capacity guidance from user-provided room inputs; AI agents explain the saved result, validate inputs, and answer grounded questions without changing any numeric output.
+<p align="center">
+  <strong>Explainable, agentic AI-powered preliminary HVAC cooling-load decision support.</strong><br/>
+  Deterministic engineering calculations. Grounded AI explanations. Traceable reports.
+</p>
 
-> **Important:** HVACision AI is a preliminary decision-support tool. It is **not** a certified HVAC design tool, does not claim ASHRAE/ACCA compliance, and does not replace a qualified mechanical engineer.
+<p align="center">
+  <a href="frontend/"><img src="https://img.shields.io/badge/Frontend-Next.js_15-181A1B?logo=next.js&logoColor=white" alt="Next.js" /></a>
+  <a href="backend/"><img src="https://img.shields.io/badge/Backend-FastAPI-1F5C4E?logo=fastapi&logoColor=white" alt="FastAPI" /></a>
+  <img src="https://img.shields.io/badge/Engine-Deterministic_Python-3F474A?logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/AI-Grounded_%26_Optional-C47A2C" alt="Grounded AI" />
+  <img src="https://img.shields.io/badge/Status-Preliminary_Decision_Support-6F7876" alt="Status" />
+</p>
 
-[![Frontend](https://img.shields.io/badge/Frontend-Next.js_15-black)](frontend/)
-[![Backend](https://img.shields.io/badge/Backend-FastAPI-0f766e)](backend/)
-[![Engine](https://img.shields.io/badge/Engine-Deterministic_Python-1f5c4e)](backend/app/engine)
-[![License](https://img.shields.io/badge/Status-Hackathon_Project-c47a2c)](#hackathon--program-background)
+<p align="center">
+  <a href="#quick-start-local">Quick Start</a> •
+  <a href="#what-hvacision-ai-does">Features</a> •
+  <a href="#how-it-works">How It Works</a> •
+  <a href="#hackathon--program-background">Hackathon Context</a> •
+  <a href="#documentation">Docs</a>
+</p>
 
-## Table of Contents
-
-- [Overview](#overview)
-- [Hackathon & Program Background](#hackathon--program-background)
-- [Our Hackathon Project: HVACision AI](#our-hackathon-project-hvacision-ai)
-- [What Is Implemented](#what-is-implemented)
-- [How It Works](#how-it-works)
-- [Tech Stack](#tech-stack)
-- [Repository Layout](#repository-layout)
-- [Quick Start (Local)](#quick-start-local)
-- [Without AI Keys](#without-ai-keys)
-- [Production](#production)
-- [Tests](#tests)
-- [Deployment Notes](#deployment-notes)
-- [Demo Script](#demo-script-prd-section-14)
-- [Documentation](#documentation)
-- [Disclaimer](#disclaimer)
+---
 
 ## Overview
 
-HVACision AI helps users estimate room cooling load and understand the result in a traceable way.
+**HVACision AI** is a web application for **preliminary single-room HVAC cooling-load assessment**. It helps users estimate sensible, latent, and total cooling load, understand which components drive the result, review capacity guidance, and export a professional report.
 
-**Core capabilities:**
-- Preliminary single-room cooling-load estimation (sensible, latent, total).
-- AC capacity recommendation based on calculated load (not area-only rules).
-- Energy-efficiency recommendations ranked by load contribution.
-- AI-assisted input validation and result explanation (grounded to saved calculation data).
-- Professional PDF and JSON report export from the same saved assessment record.
+The product is built around a simple principle:
 
-Implementation decisions for the PRD open questions are documented in [`backend/docs/method.md`](backend/docs/method.md).
+> **Numbers come from a deterministic engine. AI only explains the saved result.**
+
+That means the calculation is reproducible and auditable, while AI makes the output easier to understand.
+
+> **Important:** HVACision AI is a preliminary decision-support tool. It is **not** a certified HVAC design tool, does not claim ASHRAE/ACCA compliance, and does not replace a qualified mechanical engineer.
+
+## What HVACision AI Does
+
+- **Preliminary cooling-load estimation** — calculates sensible, latent, and total load for a single room (kW / BTU/h / TR).
+- **Transparent load breakdown** — shows component-level contributions (walls, roof, windows/solar, people, lighting, equipment, ventilation/infiltration).
+- **Capacity guidance** — recommends a practical capacity range/nominal selection based on calculated load (not area-only rules).
+- **Energy-efficiency recommendations** — ranks opportunities by calculated contribution (no fabricated savings claims).
+- **AI-assisted validation & explanation** — grounded AI helps validate inputs, explain results, and answer questions over the saved assessment record.
+- **Professional exports** — generates PDF and JSON outputs from the same saved record shown in the dashboard.
+- **Traceable inputs** — every input carries a source label (user/reference/assumed/measured/calculated).
+
+## How It Works
+
+```text
+Room Inputs
+   │
+   ▼
+Input Validation (rules + optional AI assist)
+   │
+   ▼
+Deterministic HVAC Engine (Python)
+   ├─ geometry & envelope
+   ├─ sensible/latent heat gains
+   ├─ total load + conversions
+   ├─ capacity guidance
+   └─ recommendation ranking
+   │
+   ▼
+Saved Assessment Record
+   │
+   ├─ Dashboard (charts, cards, breakdown)
+   ├─ Grounded AI explanations / Q&A
+   └─ PDF / JSON export
+```
+
+### Deterministic Calculations vs. AI Assistance
+
+| Layer | Responsibility |
+|---|---|
+| **Deterministic engineering engine (Python)** | Performs all numeric calculations: geometry, heat gains, psychrometrics, sensible/latent/total load, conversions, capacity logic, and recommendation ranking. |
+| **AI agents (optional, grounded)** | Explain saved results, validate inputs, summarize assumptions/limits, and answer user questions. AI **does not** compute or modify load numbers. |
+
+## Product Highlights
+
+| Area | Implementation |
+|---|---|
+| **FR-01 Project management** | Authenticated users; create/list/open/delete projects with saved assessment history |
+| **FR-02 Building & room inputs** | Full SI form; required/range/mixed-unit checks; one source label per value |
+| **FR-03 Calculation engine** | Steady-state sensible + latent loads, component breakdown, kW/BTU/h/TR, method IDs, assumptions, omissions |
+| **FR-04 Capacity guidance** | Load-based range, selected nominal step, difference in kW/%, undersize/oversize flags; no area-only sizing |
+| **FR-05 AI assistant** | Grounded Q&A over saved result; five agent roles; unsupported-number guardrail; async worker mode |
+| **FR-06 Energy recommendations** | Contributor-ranked measures, no saving figures |
+| **FR-07 PDF + export** | PDF and JSON export from the same saved record as the dashboard |
+| **Production controls** | JWT cookie/Bearer auth, per-user ownership, CSRF, rate limiting, security headers, audit log, Alembic, Prometheus metrics, health/readiness, Docker/CI |
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| **Frontend** | Next.js 15, React, TypeScript, Tailwind CSS, Recharts |
+| **Backend** | FastAPI, Pydantic, SQLAlchemy, Alembic |
+| **Calculation Engine** | Deterministic Python modules (validation, heat gains, psychrometrics, capacity, recommendations, report) |
+| **AI** | Optional Gemini-backed grounded explanations with deterministic fallback |
+| **Database** | SQLite (local), PostgreSQL/Neon (production) |
+| **Reports** | PDF + JSON export |
+| **Deployment** | Vercel (frontend/backend projects), Docker/Compose support |
+
+## Repository Layout
+
+```text
+.
+├── backend/    # FastAPI app, deterministic engine, AI guardrails, models, tests
+├── frontend/   # Next.js + TypeScript + Tailwind dashboard
+├── docs/       # Deployment and production notes
+└── deploy/     # Docker/production deployment artifacts
+```
+
+## Quick Start (Local)
+
+### 1. Backend
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy .env.example .env
+# for a quick local demo without accounts:
+#   $env:ALLOW_GUEST="true"
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+API docs: <http://localhost:8000/docs>  
+Health: <http://localhost:8000/api/health>
+
+### 2. Frontend
+
+```powershell
+cd frontend
+npm install
+copy .env.example .env.local
+npm run dev
+```
+
+Open <http://localhost:3000>. Register/sign in, create a project, run the pre-filled Karachi demo room, and download the PDF.
+
+## Without AI Keys
+
+The app works fully without AI credentials.
+
+- Explanations fall back to deterministic, grounded text.
+- The UI shows `AI unavailable` when applicable.
+- **Numeric results never depend on the AI provider.**
+
+## Production
+
+- Use PostgreSQL (`DATABASE_URL`) and run `alembic upgrade head` before start.
+- Set `SECRET_KEY`, HTTPS `CORS_ORIGINS`, `TRUSTED_HOSTS`, and `REDIS_URL`.
+- Run the API and `python -m app.worker` as separate processes.
+- See [`deploy/docker-compose.yml`](deploy/docker-compose.yml), [`deploy/.env.prod.example`](deploy/.env.prod.example), [`backend/README-production.md`](backend/README-production.md), and [`docs/production-checklist.md`](docs/production-checklist.md).
+
+## Tests
+
+```powershell
+cd backend
+python -m pytest -q
+```
+
+The backend test suite covers geometry, determinism, heat-gain components, psychrometrics, aggregation, conversions, the reference case, invalid-input handling, capacity rules, AI number grounding, auth/tenancy, API workflow, and PDF generation.
+
+## Deployment Notes
+
+- Both apps can be deployed to Vercel as two projects from this repository:
+  `Root Directory = frontend` and `Root Directory = backend`. See
+  [`docs/vercel-deployment.md`](docs/vercel-deployment.md) for the exact two-project
+  setup, environment variables, migrations and serverless limits.
+- For durable Redis AI workers, shared rate limits or long provider calls, keep the
+  API on a long-lived Python host (Render/Fly/Railway) and point
+  `NEXT_PUBLIC_API_URL` at it.
+- Keys remain on the server; the browser only calls the FastAPI endpoints.
+
+## Demo Script (PRD section 14)
+
+1. Create project “Karachi Demonstration”.
+2. Open it; the room form is pre-filled with 6 m × 4 m × 3 m, 3 occupants,
+   4 m² window, 24 °C indoor / 40 °C outdoor / 27 °C wet-bulb.
+3. Click **Check inputs only** to show validation, then **Run assessment**.
+4. Review breakdown, capacity guidance, energy recommendations and the grounded assistant.
+5. Click **Download PDF report** and compare its numbers with the dashboard.
 
 ## Hackathon & Program Background
 
@@ -100,150 +246,16 @@ The table below lists organizations mentioned in official Pak Angels program mat
 
 ## Our Hackathon Project: HVACision AI
 
-### Project identity
-
 - **Project name:** HVACision AI
 - **Hackathon context:** Pak Angels Generative & Agentic AI Training Program — Cohort 12 Midterm Hackathon (project brief context)
 - **Project category:** Mechanical Engineering (HVAC & Building Energy Efficiency)
 - **Project type:** Agentic AI-powered preliminary HVAC engineering decision-support platform
 
-### Problem being addressed
+**Problem being addressed:** Early HVAC sizing decisions are often made with rough rules of thumb, incomplete assumptions, or opaque spreadsheets. HVACision AI makes preliminary cooling-load analysis traceable, explainable, and report-ready.
 
-Early HVAC sizing decisions are often made with rough rules of thumb, incomplete assumptions, or opaque spreadsheets. That makes it hard to understand *why* a load number was produced, which inputs drove it, and whether a recommended AC capacity is defensible.
+**What the project delivers:** preliminary cooling-load estimation, AC capacity recommendations, energy-efficiency recommendations, AI-assisted input validation/analysis interpretation, and technical report generation (PDF/JSON).
 
-HVACision AI addresses this by making preliminary cooling-load analysis **traceable, explainable, and report-ready**.
-
-### What HVACision AI does
-
-- **Preliminary cooling-load estimation:** calculates sensible, latent, and total cooling load for a single room using a deterministic steady-state method.
-- **AC capacity recommendations:** maps calculated load to a practical capacity range/nominal selection with sizing flags (no area-only sizing).
-- **Energy-efficiency recommendations:** ranks measures by calculated load contribution (no fabricated savings figures).
-- **AI-assisted input validation and analysis interpretation:** AI agents help validate inputs, explain results, and answer questions grounded in the saved assessment record.
-- **Technical report generation:** exports a professional PDF/JSON report from the same saved record shown in the dashboard.
-
-### Deterministic calculations vs. AI assistance
-
-| Layer | Responsibility |
-|---|---|
-| **Deterministic engineering engine (Python)** | Performs all numeric calculations: geometry, heat gains, psychrometrics, sensible/latent/total load, conversions, capacity logic, and recommendation ranking. |
-| **AI agents (optional, grounded)** | Explain saved results, validate inputs, summarize assumptions/limits, and answer user questions. AI **does not** compute or modify load numbers. |
-
-This separation is intentional: engineering numbers remain reproducible and auditable, while AI improves usability and interpretability.
-
-### Intended use and limits
-
-HVACision AI is intended for **preliminary assessment and educational/demo decision support**. It is not a certified HVAC design, not a replacement for qualified mechanical engineers, and not a code-compliance tool.
-
-## What Is Implemented
-
-| Area | Implementation |
-| --- | --- |
-| FR-01 Project management | Authenticated users; create/list/open/delete projects with saved assessment history |
-| FR-02 Building & room inputs | Full SI form; required/range/mixed-unit checks; one source label per value |
-| FR-03 Calculation engine | Steady-state sensible + latent loads, component breakdown, kW/BTU/h/TR, method IDs, assumptions, omissions |
-| FR-04 Capacity guidance | Load-based range, selected nominal step, difference in kW/%, undersize/oversize flags; no area-only sizing |
-| FR-05 AI assistant | Grounded Q&A over saved result; five agent roles; unsupported-number guardrail; async worker mode |
-| FR-06 Energy recommendations | Contributor-ranked measures, no saving figures |
-| FR-07 PDF + export | 7-section PDF and JSON export from the same saved record as the dashboard |
-| Production controls | JWT cookie/Bearer auth, per-user ownership, CSRF, rate limiting, security headers, audit log, Alembic, Prometheus metrics, health/readiness, Docker/CI |
-
-## How It Works
-
-1. **Input** — User enters room/project data (geometry, envelope, occupancy, gains, conditions).
-2. **Validate** — Inputs are checked for required fields, ranges, and supported values.
-3. **Calculate** — Deterministic engine computes component loads and total sensible/latent cooling load.
-4. **Recommend** — Capacity and efficiency recommendations are derived from calculated results.
-5. **Explain** — AI agents generate grounded explanations from the saved record (or deterministic fallback if AI is unavailable).
-6. **Export** — The same saved record is exported as PDF/JSON.
-
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Frontend | Next.js 15, React, TypeScript, Tailwind CSS, Recharts |
-| Backend | FastAPI, Pydantic, SQLAlchemy, Alembic |
-| Engine | Deterministic Python calculation modules (load, psychrometrics, capacity, recommendations, report) |
-| AI | Optional Gemini-backed grounded explanations with fallback behavior |
-| Database | SQLite (local), PostgreSQL/Neon (production) |
-| Reports | PDF + JSON export |
-| Deployment | Vercel (frontend/backend projects), Docker/Compose support |
-
-## Repository Layout
-
-```text
-backend/   FastAPI app, deterministic engine, AI guardrails, SQLAlchemy models, tests
-frontend/  Next.js + TypeScript + Tailwind + Recharts dashboard
-docs/      Deployment and production notes
-deploy/    Docker/production deployment artifacts
-```
-
-## Quick Start (Local)
-
-### 1. Backend
-
-```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-copy .env.example .env
-# for a quick local demo without accounts:
-#   $env:ALLOW_GUEST="true"
-python -m uvicorn app.main:app --reload --port 8000
-```
-
-API docs: <http://localhost:8000/docs>. Health: <http://localhost:8000/api/health>.
-
-### 2. Frontend
-
-```powershell
-cd frontend
-npm install
-copy .env.example .env.local
-npm run dev
-```
-
-Open <http://localhost:3000>. Register/sign in, create a project, run the pre-filled Karachi demo room, and download the PDF.
-
-## Without AI Keys
-
-The app works fully. Explanations fall back to deterministic, grounded text and the UI shows `AI unavailable`. Numeric results never depend on the provider.
-
-## Production
-
-- Use PostgreSQL (`DATABASE_URL`) and run `alembic upgrade head` before start.
-- Set `SECRET_KEY`, https `CORS_ORIGINS`, `TRUSTED_HOSTS`, `REDIS_URL`.
-- Run the API and `python -m app.worker` as separate processes.
-- See [`deploy/docker-compose.yml`](deploy/docker-compose.yml), [`deploy/.env.prod.example`](deploy/.env.prod.example), [`backend/README-production.md`](backend/README-production.md), and [`docs/production-checklist.md`](docs/production-checklist.md).
-
-## Tests
-
-```powershell
-cd backend
-python -m pytest -q
-```
-
-The backend test suite covers geometry, determinism, heat-gain components, psychrometrics, aggregation, conversions, the reference case, invalid-input handling, capacity rules, AI number grounding, auth/tenancy, API workflow, and PDF generation.
-
-## Deployment Notes
-
-- Both apps can be deployed to Vercel as two projects from this repository:
-  `Root Directory = frontend` and `Root Directory = backend`. See
-  [`docs/vercel-deployment.md`](docs/vercel-deployment.md) for the exact two-project
-  setup, environment variables, migrations and serverless limits.
-- For durable Redis AI workers, shared rate limits or long provider calls, keep the
-  API on a long-lived Python host (Render/Fly/Railway) and point
-  `NEXT_PUBLIC_API_URL` at it.
-- Keys remain on the server; the browser only calls the FastAPI endpoints.
-
-## Demo Script (PRD section 14)
-
-1. Create project “Karachi Demonstration”.
-2. Open it; the room form is pre-filled with 6 m × 4 m × 3 m, 3 occupants,
-   4 m² window, 24 °C indoor / 40 °C outdoor / 27 °C wet-bulb.
-3. Click **Check inputs only** to show validation, then **Run assessment**.
-4. Review breakdown, capacity guidance, energy recommendations and the grounded assistant.
-5. Click **Download PDF report** and compare its numbers with the dashboard.
+**Intended use:** preliminary assessment and educational/demo decision support — not certified HVAC design, not a replacement for qualified mechanical engineers, and no compliance claim.
 
 ## Documentation
 
