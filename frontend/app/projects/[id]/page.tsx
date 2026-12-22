@@ -22,6 +22,7 @@ export default function ProjectPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -42,7 +43,7 @@ export default function ProjectPage() {
   }, [load]);
 
   const removeProject = async () => {
-    if (!project || !window.confirm(`Delete “${project.project_name}” and all of its assessments?`)) return;
+    if (!project) return;
     setDeleting(true);
     setError("");
     try {
@@ -95,13 +96,25 @@ export default function ProjectPage() {
                 <Badge tone="neutral" icon="clock">Created {fmtDate(project.created_at)}</Badge>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
               <ButtonLink href="/" variant="secondary" size="sm" icon="grid">
                 All projects
               </ButtonLink>
-              <Button variant="ghost" size="sm" icon="trash" onClick={() => void removeProject()} disabled={deleting}>
-                {deleting ? "Deleting…" : "Delete"}
-              </Button>
+              {!confirmDelete ? (
+                <Button variant="ghost" size="sm" icon="trash" onClick={() => setConfirmDelete(true)} disabled={deleting}>
+                  Delete project
+                </Button>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-danger-50/80 px-3 py-2 ring-1 ring-inset ring-danger-100">
+                  <span className="text-xs font-semibold text-danger-700">Delete this project and all its assessments?</span>
+                  <Button variant="danger" size="sm" icon="trash" onClick={() => void removeProject()} disabled={deleting}>
+                    {deleting ? "Deleting..." : "Confirm delete"}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)} disabled={deleting}>
+                    Cancel
+                  </Button>
+                </div>
+              )}
             </div>
           </section>
 
